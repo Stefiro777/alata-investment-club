@@ -18,15 +18,26 @@ export default function PrivacyPolicyPage() {
         <h1 className="rd-display mb-4 text-[clamp(48px,6vw,72px)]">
           Privacy <em>Policy</em>
         </h1>
-        <p className="mb-12 text-[14px] text-earth-700">Last updated: April 2026</p>
+        <p className="mb-12 text-[14px] text-earth-700">Last updated: December 2026</p>
 
         <div className="space-y-10 text-[15px] leading-[1.75] text-earth-700">
 
           <section>
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">1. Data Controller</h2>
             <p>
-              The data controller is <strong>Alata Investment Club</strong>.
+              The data controller is <strong>Alata Investment Club APS</strong>, a social promotion association
+              (associazione di promozione sociale) and Third Sector entity under Legislative Decree 117/2017.
             </p>
+            <ul className="mt-2 list-disc list-inside space-y-1">
+              <li>Registered office: Via Conti Lodron 62, 38089 Storo (TN), Italy</li>
+              <li>Tax code (C.F.): 95022960223</li>
+              <li>
+                Registered in the RUNTS (Registro Unico Nazionale del Terzo Settore), section &ldquo;Associazioni di
+                promozione sociale&rdquo;, repertory no. 181880, by decision no. 10108 of 15 September 2026 of the
+                Autonomous Province of Trento
+              </li>
+              <li>Legal representative: Filippo Lombardi, President</li>
+            </ul>
             <p className="mt-2">
               For any privacy-related requests, contact us at:{' '}
               <a href="mailto:info@alatainvestmentclub.com" className="text-club underline underline-offset-4">

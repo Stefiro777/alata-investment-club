@@ -21,7 +21,7 @@ export default function SiteFooter() {
             <a href="https://www.instagram.com/alata_investmentclub" target="_blank" rel="noopener noreferrer" className="hover:text-ivory">Instagram</a>
           </div>
           <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[12px] text-ivory/55">
-            <span>&copy; {new Date().getFullYear()} Alata Investment Club</span>
+            <span>&copy; {new Date().getFullYear()} Alata Investment Club APS &middot; C.F. 95022960223</span>
             <Link href="/privacy-policy" className="hover:text-ivory">Privacy</Link>
             <CookiePolicy />
             <CookieSettingsLink />
