@@ -74,7 +74,7 @@ export default async function PartnersPage() {
       <section className="bg-pine px-6 py-[clamp(96px,14vw,180px)] text-center text-ivory">
         <h2 className="rd-display text-[clamp(56px,10vw,120px)]">Become a <em>partner</em></h2>
         <p className="mx-auto mt-8 max-w-[620px] text-[16px] leading-[1.7] text-ivory/[0.88]">
-          Talks, company visits, research and events with 80+ students of the University of Brescia who are serious about finance.
+          Talks, company visits, research and events with 80+ students who are serious about finance.
         </p>
         <a href="mailto:info@alatainvestmentclub.com?subject=Partnership" className="rd-italic mt-10 inline-block text-[clamp(40px,4.3vw,52px)] hover:underline underline-offset-[0.18em]">
           Write to us

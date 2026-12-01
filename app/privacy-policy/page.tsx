@@ -25,8 +25,7 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">1. Data Controller</h2>
             <p>
-              The data controller is <strong>Alata Investment Club</strong>, a student association operating under the
-              umbrella of <strong>Università degli Studi di Brescia</strong>.
+              The data controller is <strong>Alata Investment Club</strong>.
             </p>
             <p className="mt-2">
               For any privacy-related requests, contact us at:{' '}

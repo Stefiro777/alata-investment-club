@@ -42,7 +42,7 @@ export default function AboutSections({
               A community where ambition meets opportunity, <em>regardless of where you start.</em>
             </p>
             <p className="max-w-[420px] text-[15px] leading-[1.65] text-ivory/85">
-              The first finance club of the University of Brescia. Students who learn from bankers and investors, and publish their own research.
+              Students who learn from bankers and investors, and publish their own research.
             </p>
           </div>
           <figure>

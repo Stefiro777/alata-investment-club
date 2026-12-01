@@ -83,7 +83,7 @@ export function RegistrationForm({
     <form onSubmit={submit} className="grid gap-x-8 gap-y-[22px] sm:grid-cols-2">
       <Field label="First name"><input required autoComplete="given-name" value={nome} onChange={e => setNome(e.target.value)} placeholder="Giulia" className="rd-field" /></Field>
       <Field label="Last name"><input required autoComplete="family-name" value={cognome} onChange={e => setCognome(e.target.value)} placeholder="Rossi" className="rd-field" /></Field>
-      <Field label="Email" wide><input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@studenti.unibs.it" className="rd-field" /></Field>
+      <Field label="Email" wide><input required type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" className="rd-field" /></Field>
       <Field label="Phone"><input required type="tel" autoComplete="tel" value={telefono} onChange={e => setTelefono(e.target.value)} placeholder="+39" className="rd-field" /></Field>
       <Field label="Year of study">
         <select required value={anno} onChange={e => setAnno(e.target.value)} className={`rd-field cursor-pointer ${anno ? '' : 'text-night/40'}`}>

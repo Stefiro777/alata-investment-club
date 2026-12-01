@@ -13,9 +13,6 @@ export default function SiteFooter() {
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/redesign/logo-light.png" alt="Alata" width={800} height={431} className="h-10 w-auto" />
-          <p className="mt-5 max-w-[320px] text-[13px] leading-[1.65] text-ivory/70">
-            The first finance club of the University of Brescia.
-          </p>
         </div>
         <div className="flex flex-col gap-3 text-[13px] text-ivory/80 md:items-end">
           <a href="mailto:info@alatainvestmentclub.com" className="hover:text-ivory">info@alatainvestmentclub.com</a>

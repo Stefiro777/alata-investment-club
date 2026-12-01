@@ -20,7 +20,7 @@ const inter = Inter({
 
 export const metadata: Metadata = {
   title: 'Alata Investment Club',
-  description: 'University Finance Association · University of Brescia',
+  description: 'Alata Investment Club',
   alternates: { canonical: 'https://alatainvestmentclub.com' },
   icons: {
     icon: '/favicon.png',

@@ -642,7 +642,7 @@ export async function POST(req: NextRequest) {
         <tr>
           <td style="padding:20px 32px;background:#f4f4f4;border-top:1px solid #e5e7eb;">
             <p style="margin:0;font-size:11px;color:#9ca3af;text-align:center;">
-              Alata Investment Club — Università degli Studi di Brescia
+              Alata Investment Club
             </p>
           </td>
         </tr>
