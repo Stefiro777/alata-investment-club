@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { onCookieSettingsOpen, readConsent, saveConsent, subscribeConsent, type Consent } from '@/lib/consent'
-import { openCookiePolicy } from './CookiePolicy'
+import Link from 'next/link'
 
 /**
  * Cookie banner in the site's language: outline pills, Accept and Decline with
@@ -40,7 +40,7 @@ export default function CookieBanner() {
           <p className="font-serif text-[22px] font-medium italic leading-[1.15]">Cookies</p>
           <p className="mt-1.5 text-[13px] leading-[1.6] text-ivory/85">
             We use Google Analytics only if you accept, to see how the site is used. Nothing is tracked until you choose.{' '}
-            <button type="button" onClick={openCookiePolicy} className="underline underline-offset-4 hover:text-ivory">Cookie policy</button>
+            <Link href="/cookie-policy" className="underline underline-offset-4 hover:text-ivory">Cookie policy</Link>
           </p>
           {consent && (
             <p className="mt-1 text-[12px] text-ivory/60">Your current choice: {consent === 'accepted' ? 'accepted' : 'declined'}.</p>

@@ -7,6 +7,7 @@ import SiteNav from './components/site/SiteNav'
 import SiteFooter from './components/site/SiteFooter'
 import { isEventFull } from '@/lib/event-capacity'
 import type { EventAvailability } from '@/lib/types'
+import AboutInfo from './components/home/AboutInfo'
 import AboutSections, { type HomeEvent } from './components/home/AboutSections'
 
 export const dynamic = 'force-dynamic'
@@ -53,6 +54,7 @@ export default async function HomePage() {
         events={nextEvents}
         credits={credits}
       />
+      <AboutInfo />
       <SiteFooter />
     </>
   )

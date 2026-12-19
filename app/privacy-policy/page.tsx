@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import SiteNav from '@/app/components/site/SiteNav'
 import SiteFooter from '@/app/components/site/SiteFooter'
+import { orgInfo } from '@/lib/org-info'
 
 export const metadata: Metadata = {
   title: 'Privacy Policy — Alata Investment Club',
@@ -25,24 +26,18 @@ export default function PrivacyPolicyPage() {
           <section>
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">1. Data Controller</h2>
             <p>
-              The data controller is <strong>Alata Investment Club APS</strong>, a social promotion association
+              The data controller is <strong>{orgInfo.legalName}</strong>, a social promotion association
               (associazione di promozione sociale) and Third Sector entity under Legislative Decree 117/2017.
             </p>
             <ul className="mt-2 list-disc list-inside space-y-1">
-              <li>Registered office: Via Conti Lodron 62, 38089 Storo (TN), Italy</li>
-              <li>Tax code (C.F.): 95022960223</li>
-              <li>
-                Registered in the RUNTS (Registro Unico Nazionale del Terzo Settore), section &ldquo;Associazioni di
-                promozione sociale&rdquo;, repertory no. 181880, by decision no. 10108 of 15 September 2026 of the
-                Autonomous Province of Trento
-              </li>
+              <li>Registered office: {orgInfo.registeredOffice}</li>
+              <li>Tax code (C.F.): {orgInfo.taxCode}</li>
+              <li>RUNTS registration: {orgInfo.runts}</li>
               <li>Legal representative: Filippo Lombardi, President</li>
             </ul>
             <p className="mt-2">
               For any privacy-related requests, contact us at:{' '}
-              <a href="mailto:info@alatainvestmentclub.com" className="text-club underline underline-offset-4">
-                info@alatainvestmentclub.com
-              </a>
+              <a href={`mailto:${orgInfo.email}`} className="text-club underline underline-offset-4">{orgInfo.email}</a>
             </p>
           </section>
 
@@ -85,8 +80,12 @@ export default function PrivacyPolicyPage() {
                 <p>Used for website hosting and deployment. Vercel may collect standard server-side analytics (IP addresses, request logs) as part of its infrastructure operation.</p>
               </div>
               <div>
-                <p className="font-semibold text-ink-900">Microsoft Clarity</p>
-                <p>Used for behavioural analytics (heatmaps, session recordings). Clarity is only activated if you have explicitly accepted cookies via our cookie banner.</p>
+                <p className="font-semibold text-ink-900">Google Analytics</p>
+                <p>Used to measure how the site is used. It is loaded only if you accept cookies via our cookie banner; see the Cookie Policy for details.</p>
+              </div>
+              <div>
+                <p className="font-semibold text-ink-900">Vercel Web Analytics</p>
+                <p>Used for aggregated, cookie-free visit statistics.</p>
               </div>
               <div>
                 <p className="font-semibold text-ink-900">Resend</p>
@@ -116,9 +115,7 @@ export default function PrivacyPolicyPage() {
             </ul>
             <p className="mt-3">
               To exercise any of these rights, contact us at{' '}
-              <a href="mailto:info@alatainvestmentclub.com" className="text-club underline underline-offset-4">
-                info@alatainvestmentclub.com
-              </a>.
+              <a href={`mailto:${orgInfo.email}`} className="text-club underline underline-offset-4">{orgInfo.email}</a>.
             </p>
           </section>
 
@@ -126,10 +123,9 @@ export default function PrivacyPolicyPage() {
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">7. Cookies</h2>
             <p>
               For detailed information on how we use cookies, please refer to our{' '}
-              <Link href="/" className="text-club underline underline-offset-4">
+              <Link href="/cookie-policy" className="text-club underline underline-offset-4">
                 Cookie Policy
-              </Link>{' '}
-              (accessible via the link in the footer).
+              </Link>{' '}.
             </p>
           </section>
 
@@ -137,9 +133,7 @@ export default function PrivacyPolicyPage() {
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">8. Contact</h2>
             <p>
               For any questions or concerns regarding this Privacy Policy, please write to us at{' '}
-              <a href="mailto:info@alatainvestmentclub.com" className="text-club underline underline-offset-4">
-                info@alatainvestmentclub.com
-              </a>.
+              <a href={`mailto:${orgInfo.email}`} className="text-club underline underline-offset-4">{orgInfo.email}</a>.
             </p>
           </section>
 
