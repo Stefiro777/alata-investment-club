@@ -6,14 +6,14 @@ const CSP = [
   "default-src 'self'",
   // Next.js inline scripts + Vercel + unpkg (PDF.js worker)
   // 'unsafe-eval' is added only in development for HMR / fast-refresh
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://va.vercel-scripts.com https://vercel.live https://unpkg.com https://js.stripe.com https://www.googletagmanager.com https://www.google-analytics.com`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} https://va.vercel-scripts.com https://vercel.live https://unpkg.com https://js.stripe.com https://*.googletagmanager.com https://www.google-analytics.com`,
   // Inline styles + Google Fonts
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
   // Images: Supabase storage, Brandfetch logos, LinkedIn CDN (featured report thumbnails via Make), data URIs, blobs
-  "img-src 'self' data: blob: https://iyigyfygsalvvveeeheq.supabase.co https://*.supabase.co https://*.supabase.in https://api.brandfetch.io https://cdn.brandfetch.io https://asset.brandfetch.io https://media.licdn.com https://*.licdn.com https://*.cdninstagram.com https://www.googletagmanager.com https://www.google-analytics.com",
+  "img-src 'self' data: blob: https://iyigyfygsalvvveeeheq.supabase.co https://*.supabase.co https://*.supabase.in https://api.brandfetch.io https://cdn.brandfetch.io https://asset.brandfetch.io https://media.licdn.com https://*.licdn.com https://*.cdninstagram.com https://*.googletagmanager.com https://*.google-analytics.com",
   // XHR/fetch: Supabase API, Vercel Analytics, unpkg (PDF.js fetches worker + cMaps)
-  "connect-src 'self' https://iyigyfygsalvvveeeheq.supabase.co https://*.supabase.co https://*.supabase.in wss://*.supabase.co wss://*.supabase.in https://vitals.vercel-insights.com https://va.vercel-scripts.com https://unpkg.com https://api.stripe.com https://www.google-analytics.com https://region1.google-analytics.com https://region1.analytics.google.com",
+  "connect-src 'self' https://iyigyfygsalvvveeeheq.supabase.co https://*.supabase.co https://*.supabase.in wss://*.supabase.co wss://*.supabase.in https://vitals.vercel-insights.com https://va.vercel-scripts.com https://unpkg.com https://api.stripe.com https://*.googletagmanager.com https://*.google-analytics.com https://*.analytics.google.com",
   // PDF.js Web Worker loaded from unpkg at runtime
   "worker-src 'self' blob: https://unpkg.com",
   // PDF preview via blob: and Supabase storage + YouTube/Vimeo gallery embeds
