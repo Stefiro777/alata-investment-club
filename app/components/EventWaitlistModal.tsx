@@ -62,7 +62,7 @@ export default function EventWaitlistModal({ event, onClose }: EventWaitlistModa
       <div className="bg-[#f5f5f3] border border-forest w-full max-w-xl max-h-[92vh] overflow-y-auto">
         <div className="border border-forest/30 m-3 p-8">
           <div className="mb-8">
-            <p className="text-xs tracking-widest uppercase text-forest mb-3">Sold out · Waitlist</p>
+            <p className="text-xs tracking-widest uppercase text-forest mb-3">Waiting list</p>
             <h2 className="font-serif text-2xl font-bold text-black leading-snug">{event.title}</h2>
             <p className="text-gray-500 text-xs mt-1 tracking-wide">{formattedDate}</p>
             <div className="w-8 h-px bg-forest mt-4" />
