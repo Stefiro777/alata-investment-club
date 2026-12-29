@@ -12,6 +12,7 @@ import { isPubliclyHidden } from '@/lib/public-filters'
 import { Section, Row, FieldRow, Pill, ProgressRule } from '@/app/components/member/ui'
 import { gettingStartedFor } from '@/lib/getting-started'
 import { isFeeExempt, isOnTrial, isAlreadyPaid, membershipValidUntil } from '@/lib/membership'
+import { canRequestLetter } from '@/lib/confirmation-letter'
 
 type NextEvent = {
   id: string; slug: string | null; title: string; date: string; status: string | null
@@ -204,6 +205,7 @@ export default function DashboardPage() {
       <div className="mt-4 flex flex-wrap gap-2.5">
         <Pill href="/events" solid>All events</Pill>
         {canManageEvents && <Pill href="/dashboard/team/events">Manage events</Pill>}
+        {canRequestLetter(profile) && <Pill href="/dashboard/confirmation">Membership letter</Pill>}
         <Pill href="/dashboard/calendar">My calendar</Pill>
         <Pill href="/dashboard/mentorship">Mentorship</Pill>
       </div>

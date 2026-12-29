@@ -34,6 +34,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   serverExternalPackages: ['sharp'],
+  // The letter reads its fonts and logo from disk: ship them with the function.
+  outputFileTracingIncludes: {
+    '/api/confirmation-letter': ['./assets/fonts/*.ttf', './public/redesign/logo-dark.png'],
+  },
   turbopack: {
     root: __dirname,
   },

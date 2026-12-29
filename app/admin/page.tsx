@@ -96,6 +96,7 @@ export default async function BoardOverviewPage() {
       <div className="grid gap-x-12 lg:grid-cols-2">
         <Section title="Needs attention">
           <Row title="Applications" detail={`${newApps} to read in the last 30 days.`} href="/admin/applications" action="Review" lead={<span className="w-10 font-serif text-[30px] font-medium">{newApps}</span>} />
+          <Row title="Membership letters" detail="Downloads and joining dates." href="/admin/letters" action="Open" />
           <Row title="Memberships expiring" detail="In the next 30 days." href="/admin/membership" action="Open" lead={<span className="w-10 font-serif text-[30px] font-medium">{expiring}</span>} />
           {followUps !== null && (
             <Row title="Sponsor follow-ups" detail="With a next step written down." href="/admin/crm" action="Open" lead={<span className="w-10 font-serif text-[30px] font-medium">{followUps}</span>} />

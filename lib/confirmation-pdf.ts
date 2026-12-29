@@ -14,7 +14,8 @@ const MUTED = rgb(0.38, 0.38, 0.36)
 const FOOTER_TOP = 92
 const SLOGAN = 'You give the ambition, we give the wings'
 
-const asset = (...p: string[]) => fs.readFileSync(path.join(process.cwd(), ...p))
+// Read at run time; next.config.ts lists these files for the route (outputFileTracingIncludes).
+const asset = (...p: string[]) => fs.readFileSync(path.join(/*turbopackIgnore: true*/ process.cwd(), ...p))
 
 function wrap(text: string, font: PDFFont, size: number, width: number): string[] {
   const lines: string[] = []
