@@ -24,7 +24,7 @@ export async function GET() {
   return NextResponse.json({ name: found.member.full_name, missing: missingData(found.member) })
 }
 
-// POST { kind, programme, institution, city? } — the PDF.
+// POST { kind, programme, institution, city?, joined: "YYYY-MM" } — the PDF.
 export async function POST(req: NextRequest) {
   const found = await sessionLetterMember()
   if (found.status !== 200) return NextResponse.json({ error: DENIED[found.status] }, { status: found.status })
@@ -53,6 +53,9 @@ export async function POST(req: NextRequest) {
     programme: request.programme,
     institution: request.institution,
     city: request.city,
+    // Declared by the member; the date on the account, if any, is kept next to it.
+    joined_month: `${request.joined}-01`,
+    account_joined_on: member.joined_on ?? null,
   })
   if (error) {
     console.error('[confirmation-letter] log failed:', error.message)

@@ -22,14 +22,18 @@ export function canRequestLetter(member: MembershipFields | null | undefined, no
 
 export const LIMITS = { programme: 90, institution: 90, city: 60 } as const
 
-export type LetterRequest = { kind: 'study' | 'work'; programme: string; institution: string; city: string | null }
+/** The first year a member can have joined: the Association was founded then. */
+export const FIRST_JOIN_YEAR = 2023
+
+/** `joined` is the month the member says they joined, "YYYY-MM". */
+export type LetterRequest = { kind: 'study' | 'work'; programme: string; institution: string; city: string | null; joined: string }
 
 // Latin letters, digits and the punctuation of programme and company names.
 const ALLOWED = /^[\p{Script=Latin}\p{M}0-9 .,'’&()/+:;°–—-]*$/u
 
 const FIELD_LABEL = { programme: 'The programme or position', institution: 'The university or company', city: 'The city' } as const
 
-export function parseLetterRequest(body: unknown): LetterRequest | { error: string } {
+export function parseLetterRequest(body: unknown, now: Date = new Date()): LetterRequest | { error: string } {
   const b = (body ?? {}) as Record<string, unknown>
   if (b.kind !== 'study' && b.kind !== 'work') return { error: 'Choose study or work.' }
   const out = { programme: '', institution: '', city: '' }
@@ -40,7 +44,12 @@ export function parseLetterRequest(body: unknown): LetterRequest | { error: stri
     if (!ALLOWED.test(value)) return { error: `${FIELD_LABEL[key]} contains characters that cannot be used in the letter.` }
     out[key] = value
   }
-  return { kind: b.kind, programme: out.programme, institution: out.institution, city: out.city || null }
+  const joined = typeof b.joined === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(b.joined) ? b.joined : null
+  if (!joined) return { error: 'Choose the month and year you joined the Association.' }
+  // "YYYY-MM" strings compare in date order; this month is not the future.
+  const month = date(now, { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit' }).split('/').reverse().join('-')
+  if (joined < `${FIRST_JOIN_YEAR}-01` || joined > month) return { error: `The date you joined must be between ${FIRST_JOIN_YEAR} and this month.` }
+  return { kind: b.kind, programme: out.programme, institution: out.institution, city: out.city || null, joined }
 }
 
 // ── What comes from the account ──────────────────────────────────────────────
@@ -50,8 +59,6 @@ export type LetterMember = {
   role: string | null
   teams?: string[] | null
   lab_subdivision?: string | null
-  /** Date the person joined the Association (YYYY-MM-DD), set by the Board. */
-  joined_on?: string | null
 }
 
 const SUBDIVISION: Record<string, string> = { macro_markets: 'Macro & Markets', equity_valuation: 'Equity Valuation', ma: 'M&A' }
@@ -61,7 +68,6 @@ const TEAMS = ['lab', 'media', 'events', 'career'] as const
 export function missingData(member: LetterMember): string[] {
   const missing: string[] = []
   if (!member.full_name?.trim()) missing.push('your full name')
-  if (!member.joined_on) missing.push('the date you joined the Association')
   if (member.role === 'lab' && !SUBDIVISION[member.lab_subdivision ?? '']) missing.push('your Lab subdivision')
   return missing
 }
@@ -85,7 +91,7 @@ const date = (d: Date, options: Intl.DateTimeFormatOptions) => d.toLocaleDateStr
 
 export function letterText(member: LetterMember, req: LetterRequest, issuedAt: Date = new Date()) {
   const name = member.full_name!.trim()
-  const since = date(new Date(`${member.joined_on!.slice(0, 10)}T12:00:00Z`), { timeZone: 'UTC', month: 'long', year: 'numeric' })
+  const since = date(new Date(`${req.joined}-15T12:00:00Z`), { timeZone: 'UTC', month: 'long', year: 'numeric' })
   const study = req.kind === 'study'
   return {
     date: `Brescia, ${date(issuedAt, { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' })}`,

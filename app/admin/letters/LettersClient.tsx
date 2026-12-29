@@ -5,8 +5,10 @@ import { PageTitle, SectionHeading } from '@/app/components/member/ui'
 import { roleLabel } from '@/lib/roles'
 
 type Member = { id: string; full_name: string; role: string; joined_on: string | null }
-type Download = { id: string; full_name: string; kind: string; programme: string; institution: string; city: string | null; issued_at: string }
+type Download = { id: string; full_name: string; kind: string; programme: string; institution: string; city: string | null; issued_at: string; joined_month: string | null; account_joined_on: string | null }
 type Data = { members: Member[]; downloads: Download[]; setupError: string | null }
+
+const monthYear = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00Z`).toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
 export default function LettersClient() {
   const [data, setData] = useState<Data | null>(null)
@@ -34,7 +36,7 @@ export default function LettersClient() {
 
   return (
     <>
-      <PageTitle title={<>Membership <em>letters</em></>} sub="Who downloaded a Confirmation of Membership, and the joining date each letter states. Without a date the member cannot download it." />
+      <PageTitle title={<>Membership <em>letters</em></>} sub="Who downloaded a Confirmation of Membership. Each member types when they joined; compare it with the date on the account." />
       {message && <p role="status" className="mt-6 text-[13px]">{message}</p>}
       {!data ? (!message && <p className="mt-9 text-[13px] text-earth-600">Loading…</p>) : (
         <>
@@ -50,13 +52,19 @@ export default function LettersClient() {
                     {new Date(d.issued_at).toLocaleString('en-GB', { timeZone: 'Europe/Rome', dateStyle: 'medium', timeStyle: 'short' })}
                     {' · '}{d.kind === 'study' ? 'Study' : 'Work'}{' · '}{[d.programme, d.institution, d.city].filter(Boolean).join(', ')}
                   </p>
+                  {d.joined_month && (
+                    <p className="text-[13px]">
+                      Member since, as entered: {monthYear(d.joined_month)}
+                      <span className="text-earth-600">{d.account_joined_on ? ` · on the account: ${monthYear(d.account_joined_on)}` : ' · no date on the account'}</span>
+                    </p>
+                  )}
                 </div>
               ))}
             </div>
           </section>
 
           <section>
-            <SectionHeading title="Joining dates" meta={`${data.members.filter(m => m.joined_on).length} of ${data.members.length}`} />
+            <SectionHeading title="Dates on the account" meta={`${data.members.filter(m => m.joined_on).length} of ${data.members.length}`} />
             <div className="border-t border-night/20">
               {data.members.map(m => (
                 <label key={m.id} className="flex flex-wrap items-center justify-between gap-3 border-b border-night/20 py-3">

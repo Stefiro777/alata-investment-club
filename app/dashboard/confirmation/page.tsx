@@ -2,17 +2,19 @@
 
 import { useEffect, useState } from 'react'
 import { PageTitle, SegmentedPills, pillClass } from '@/app/components/member/ui'
-import { LIMITS } from '@/lib/confirmation-letter'
+import { FIRST_JOIN_YEAR, LIMITS } from '@/lib/confirmation-letter'
 
 type Status = { name?: string; missing?: string[]; error?: string }
 
 const EMPTY = { programme: '', institution: '', city: '' }
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 
 /** Confirmation of Membership: the member types where it goes, the rest comes from the account. */
 export default function ConfirmationPage() {
   const [status, setStatus] = useState<Status | null>(null)
   const [kind, setKind] = useState<'study' | 'work'>('study')
   const [form, setForm] = useState(EMPTY)
+  const [joined, setJoined] = useState({ month: '', year: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -31,7 +33,7 @@ export default function ConfirmationPage() {
       const res = await fetch('/api/confirmation-letter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ kind, ...form }),
+        body: JSON.stringify({ kind, ...form, joined: `${joined.year}-${joined.month}` }),
       })
       if (!res.ok) {
         setError((await res.json().catch(() => null))?.error ?? 'The letter could not be created.')
@@ -63,9 +65,12 @@ export default function ConfirmationPage() {
     </label>
   )
 
+  const thisYear = new Date().getFullYear()
+  const years = Array.from({ length: thisYear - FIRST_JOIN_YEAR + 1 }, (_, i) => String(thisYear - i))
+
   return (
     <>
-      <PageTitle title={<>Confirmation of <em>Membership</em></>} sub="A letter on the Association's paper to attach to a university or job application. Your name, joining date and team come from your account." />
+      <PageTitle title={<>Confirmation of <em>Membership</em></>} sub="A letter on the Association's paper to attach to a university or job application. Your name and team come from your account." />
 
       {status === null ? (
         <p className="mt-9 text-[13px] text-earth-600">Loading…</p>
@@ -84,6 +89,19 @@ export default function ConfirmationPage() {
             onChange={setKind}
           />
           {field('programme', kind === 'study' ? 'Programme' : 'Position', true)}
+          <fieldset>
+            <legend className="rd-eyebrow text-[10px] text-earth-500">Member of the Association since</legend>
+            <div className="flex gap-4">
+              <select aria-label="Month" required value={joined.month} onChange={e => setJoined(j => ({ ...j, month: e.target.value }))} className="rd-field w-full">
+                <option value="" disabled>Month</option>
+                {MONTHS.map((m, i) => <option key={m} value={String(i + 1).padStart(2, '0')}>{m}</option>)}
+              </select>
+              <select aria-label="Year" required value={joined.year} onChange={e => setJoined(j => ({ ...j, year: e.target.value }))} className="rd-field w-full">
+                <option value="" disabled>Year</option>
+                {years.map(y => <option key={y} value={y}>{y}</option>)}
+              </select>
+            </div>
+          </fieldset>
           {field('institution', kind === 'study' ? 'University' : 'Company', true)}
           {field('city', 'City (optional)', false)}
           {error && <p role="alert" className="text-[13px] text-[#8a2a1d]">{error}</p>}
