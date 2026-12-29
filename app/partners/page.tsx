@@ -27,11 +27,11 @@ type PartnerRow = {
 
 export default async function PartnersPage() {
   const supabase = await createClient()
-  // select('*') so the extended text (partners.description_long, SQL B) is
-  // used as soon as the column exists, without breaking before.
+  // Named columns only: the agreement fields are not readable by visitors or
+  // members, so select('*') is refused.
   const { data } = await supabase
     .from('partners')
-    .select('*')
+    .select('id, name, logo_url, website_url, description, description_long, type, is_hidden')
     .order('order_index', { ascending: true, nullsFirst: false })
     .order('created_at', { ascending: true })
 
