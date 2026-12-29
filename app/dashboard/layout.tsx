@@ -36,6 +36,7 @@ async function loadProfile(): Promise<Loaded> {
       teams: Array.isArray(row.teams) ? (row.teams as string[]) : null,
       email: user.email ?? '',
       membership_expires_at: str('membership_expires_at'),
+      trial_ends_at: str('trial_ends_at'),
       member_id: str('member_id'),
       created_at: str('created_at'),
       id: str('id'),

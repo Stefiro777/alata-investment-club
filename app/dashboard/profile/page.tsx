@@ -7,7 +7,7 @@ import { createClient } from '@/lib/supabase'
 import MembershipCard from '@/components/dashboard/MembershipCard'
 import { useProfile, useUpdateProfile } from '../DashboardProfileContext'
 import { PageTitle, Section, FieldRow, ProgressRule } from '@/app/components/member/ui'
-import { isFeeExempt } from '@/lib/membership'
+import { isFeeExempt, isAlreadyPaid, membershipValidUntil } from '@/lib/membership'
 
 type EditKey = 'phone' | 'degree_programme' | 'year' | 'linkedin_url'
 
@@ -99,10 +99,11 @@ export default function ProfilePage() {
             memberId={profile.member_id ?? null}
             memberSince={memberSince}
             expiresAt={profile.membership_expires_at ?? null}
+            trialEndsAt={profile.trial_ends_at ?? null}
             photoUrl={profile.photo_url ?? null}
           />
           <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2">
-            {!isFeeExempt(profile) && (
+            {!isFeeExempt(profile) && !isAlreadyPaid(membershipValidUntil(profile)) && (
               <Link href="/dashboard/membership" className="rd-italic text-[24px] text-club hover:underline underline-offset-[0.18em]">Renew</Link>
             )}
             {profile.member_id && (

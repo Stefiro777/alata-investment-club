@@ -122,9 +122,17 @@ export async function POST(req: NextRequest) {
     // Until the roles SQL widens club_members_role_check, the DB refuses the new values:
     // then the person joins as 'member', with the same teams, and sees no error.
     const role = roleForInviteTeam(invite.team)
-    let { error: memberError } = await supabaseAdmin.from('club_members').insert({ ...newMember, role })
+    // A brand new member gets the free month (it starts at their first visit);
+    // someone who already has a row is renewing and does not.
+    const { data: earlier } = await supabaseAdmin.from('club_members').select('id').eq('email', invite.email).limit(1)
+    let row: Record<string, unknown> = { ...newMember, role, trial_eligible: !earlier?.length }
+    let { error: memberError } = await supabaseAdmin.from('club_members').insert(row)
+    if (memberError && /trial_eligible/.test(memberError.message)) { // trial SQL not run yet
+      row = { ...newMember, role }
+      ;({ error: memberError } = await supabaseAdmin.from('club_members').insert(row))
+    }
     if (memberError && role !== 'member' && isRoleCheckViolation(memberError)) {
-      ;({ error: memberError } = await supabaseAdmin.from('club_members').insert({ ...newMember, role: 'member' }))
+      ;({ error: memberError } = await supabaseAdmin.from('club_members').insert({ ...row, role: 'member' }))
     }
 
     if (memberError) {

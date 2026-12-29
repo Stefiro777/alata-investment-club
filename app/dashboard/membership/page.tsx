@@ -1,6 +1,6 @@
 'use client'
 
-import { computeMembershipExpiry, renewalRuleFromSettings, isFeeExempt, MEMBERSHIP_TIMEZONE } from '@/lib/membership'
+import { computeMembershipExpiry, isAlreadyPaid, isFeeExempt, isOnTrial, membershipValidUntil, MEMBERSHIP_TIMEZONE } from '@/lib/membership'
 import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -19,22 +19,19 @@ const stripePromise = loadStripe(process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY 
 type Settings   = {
   price_cents: number
   description: string | null
-  renewal_cutoff_month?: number | null
-  renewal_cutoff_day?: number | null
 }
-type MemberData = { full_name: string; email: string; role: string | null; membership_expires_at: string | null }
+type MemberData = { full_name: string; email: string; role: string | null; membership_expires_at: string | null; trial_ends_at?: string | null }
 type View = 'main' | 'summary' | 'payment' | 'success'
 
 function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric' })
+  return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: MEMBERSHIP_TIMEZONE })
 }
 function formatEuros(cents: number): string {
   return `€${(cents / 100).toFixed(2).replace('.', ',')}`
 }
-// Fees expire on 31/12 (Europe/Rome); see lib/membership.ts for the cutoff rule.
-function coverageEndDate(settings: Settings | null): string {
-  const end = computeMembershipExpiry(new Date(), renewalRuleFromSettings(settings))
-  return end.toLocaleDateString('it-IT', { day: '2-digit', month: 'long', year: 'numeric', timeZone: MEMBERSHIP_TIMEZONE })
+// Every fee expires on 31/12 (Europe/Rome) of the year it is paid (lib/membership.ts).
+function coverageEndDate(): string {
+  return formatDate(computeMembershipExpiry().toISOString())
 }
 
 // ── Stripe Elements payment form ──────────────────────────────────────────────
@@ -94,7 +91,7 @@ function PaymentForm({
       })
 
       if (stripeErr) {
-        setError(stripeErr.message ?? 'Errore durante il pagamento')
+        setError(stripeErr.message ?? 'Payment error')
         setProcessing(false)
         return
       }
@@ -102,11 +99,11 @@ function PaymentForm({
       if (paymentIntent?.status === 'succeeded') {
         onSuccess()
       } else {
-        setError('Pagamento non completato. Riprova.')
+        setError('Payment not completed. Please try again.')
         setProcessing(false)
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Errore imprevisto')
+      setError(err instanceof Error ? err.message : 'Unexpected error')
       setProcessing(false)
     }
   }
@@ -115,14 +112,14 @@ function PaymentForm({
     <form onSubmit={handleSubmit}>
       {/* Name */}
       <div className="mb-5">
-        <FieldLabel>Nome sulla carta</FieldLabel>
+        <FieldLabel>Name on card</FieldLabel>
         <input
           type="text"
           value={name}
           onChange={e => setName(e.target.value)}
           onFocus={() => setFocused('name')}
           onBlur={() => setFocused(null)}
-          placeholder="Mario Rossi"
+          placeholder="Jane Smith"
           required
           style={{
             width: '100%', boxSizing: 'border-box',
@@ -136,7 +133,7 @@ function PaymentForm({
 
       {/* Card number */}
       <div className="mb-5">
-        <FieldLabel>Numero carta</FieldLabel>
+        <FieldLabel>Card number</FieldLabel>
         <div style={{ padding: '12px', border: border('number') }}>
           <CardNumberElement
             options={{ style: ELEM_STYLE }}
@@ -149,7 +146,7 @@ function PaymentForm({
       {/* Expiry + CVC */}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16, marginBottom: 24 }}>
         <div>
-          <FieldLabel>Scadenza</FieldLabel>
+          <FieldLabel>Expiry</FieldLabel>
           <div style={{ padding: '12px', border: border('expiry') }}>
             <CardExpiryElement
               options={{ style: ELEM_STYLE }}
@@ -195,9 +192,9 @@ function PaymentForm({
               <circle style={{ opacity: 0.25 }} cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
               <path style={{ opacity: 0.75 }} fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
             </svg>
-            Elaborazione…
+            Processing…
           </>
-        ) : `PAGA ${formatEuros(priceCents)}`}
+        ) : `PAY ${formatEuros(priceCents)}`}
       </button>
     </form>
   )
@@ -228,7 +225,7 @@ export default function MembershipPage() {
       const [{ data: m }, sRes] = await Promise.all([
         supabase
           .from('club_members')
-          .select('full_name, email, role, membership_expires_at')
+          .select('*')
           .eq('email', user.email ?? '')
           .maybeSingle(),
         fetch('/api/membership/settings'),
@@ -261,7 +258,7 @@ export default function MembershipPage() {
       const { data: { session } } = await supabase.auth.getSession()
       const token = session?.access_token
       if (!token) {
-        setPiError('Sessione scaduta. Ricarica la pagina.')
+        setPiError('Session expired. Reload the page.')
         return
       }
 
@@ -278,25 +275,25 @@ export default function MembershipPage() {
           data = await res.json()
         } catch (e) {
           console.error('[payment-intent] JSON parse error:', e)
-          setPiError('Risposta non valida dal server. Riprova.')
+          setPiError('Invalid server response. Please try again.')
           return
         }
       } else {
         const raw = await res.text()
         console.error('[payment-intent] unexpected response:', raw.slice(0, 200))
-        setPiError('Errore del server. Riprova.')
+        setPiError('Server error. Please try again.')
         return
       }
 
       if (!res.ok || !data.clientSecret) {
-        setPiError(data.error ?? 'Errore durante la preparazione del pagamento')
+        setPiError(data.error ?? 'The payment could not be prepared')
         return
       }
 
       setClientSecret(data.clientSecret)
       setView('payment')
     } catch (err: unknown) {
-      setPiError(err instanceof Error ? err.message : 'Errore di rete. Riprova.')
+      setPiError(err instanceof Error ? err.message : 'Network error. Please try again.')
     } finally {
       setFetching(false)
     }
@@ -304,9 +301,12 @@ export default function MembershipPage() {
 
   const expires   = member?.membership_expires_at ? new Date(member.membership_expires_at) : null
   const diffMs    = expires ? expires.getTime() - Date.now() : null
-  const isExpired = diffMs !== null && diffMs <= 0
-  const isSoon    = diffMs !== null && diffMs > 0 && Math.floor(diffMs / 86400000) <= 7
-  const isActive  = !isExpired && !isSoon
+  const onTrial   = isOnTrial(member)
+  // The year is already covered (paid, or a free month running to 31/12): nothing to buy.
+  const covered   = !!member && isAlreadyPaid(membershipValidUntil(member))
+  const isExpired = !onTrial && diffMs !== null && diffMs <= 0
+  const isSoon    = !onTrial && !covered && diffMs !== null && diffMs > 0 && Math.floor(diffMs / 86400000) <= 7
+  const isActive  = !onTrial && !isExpired && !isSoon && !!expires
 
   // ── BoD: no fee, so no price, button or payment view ──────────────────────
   if (isFeeExempt(member)) {
@@ -317,8 +317,8 @@ export default function MembershipPage() {
           <div className="w-8 h-px bg-forest" />
         </div>
         <div className="border border-forest bg-forest/5 px-5 py-4">
-          <p className="text-xs font-semibold uppercase tracking-widest text-forest mb-1">Membership attiva</p>
-          <p className="text-sm text-gray-600">Fai parte del Board of Directors: la quota annuale non è dovuta.</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-forest mb-1">Membership active</p>
+          <p className="text-sm text-gray-600">You are on the Board of Directors: no annual fee is due.</p>
         </div>
       </div>
     )
@@ -334,15 +334,15 @@ export default function MembershipPage() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
             </svg>
           </div>
-          <h1 className="font-serif text-3xl font-bold text-gray-900 mb-3">Pagamento completato</h1>
+          <h1 className="font-serif text-3xl font-bold text-gray-900 mb-3">Payment completed</h1>
           <div className="w-8 h-px bg-forest mb-5" />
-          <p className="text-sm text-gray-600 mb-2">La tua membership è stata rinnovata con successo.</p>
-          <p className="text-sm font-semibold text-forest mb-8">Valida fino al {coverageEndDate(settings)}</p>
+          <p className="text-sm text-gray-600 mb-2">Your membership is paid.</p>
+          <p className="text-sm font-semibold text-forest mb-8">Valid until {coverageEndDate()}</p>
           <button
             onClick={() => router.push('/dashboard')}
             className="bg-forest hover:bg-forest-deep text-white text-xs font-semibold uppercase tracking-widest px-8 py-4 transition-colors"
           >
-            TORNA ALLA DASHBOARD
+            BACK TO THE DASHBOARD
           </button>
         </div>
       </div>
@@ -358,14 +358,14 @@ export default function MembershipPage() {
             onClick={() => setView('summary')}
             className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1"
           >
-            ← Torna al riepilogo
+            ← Back to the summary
           </button>
-          <h1 className="font-serif text-4xl font-bold text-gray-900 mb-3">Pagamento</h1>
+          <h1 className="font-serif text-4xl font-bold text-gray-900 mb-3">Payment</h1>
           <div className="w-8 h-px bg-forest" />
         </div>
 
         <div className="border border-gray-100 bg-gray-50 px-5 py-4 mb-6 flex justify-between items-center">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">Membership Annuale</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gray-500">Annual membership</p>
           <p className="font-serif text-lg font-bold text-gray-900">
             {settings ? formatEuros(settings.price_cents) : '—'}
           </p>
@@ -391,32 +391,32 @@ export default function MembershipPage() {
             onClick={() => { setView('main'); setPiError(null) }}
             className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 hover:text-gray-600 mb-4 flex items-center gap-1"
           >
-            ← Torna indietro
+            ← Back
           </button>
-          <h1 className="font-serif text-4xl font-bold text-gray-900 mb-3">Riepilogo ordine</h1>
+          <h1 className="font-serif text-4xl font-bold text-gray-900 mb-3">Order summary</h1>
           <div className="w-8 h-px bg-forest" />
         </div>
 
         <div className="border border-gray-200 p-6 mb-4">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-5">Dettagli</p>
+          <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-5">Details</p>
           <div className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <span className="text-gray-500">Servizio</span>
-              <span className="font-semibold text-gray-900">Membership Annuale Alata Investment Club</span>
+              <span className="text-gray-500">Service</span>
+              <span className="font-semibold text-gray-900">Alata Investment Club annual membership</span>
             </div>
             <div className="flex justify-between">
-              <span className="text-gray-500">Periodo</span>
-              <span className="font-semibold text-gray-900">Valida fino al {coverageEndDate(settings)}</span>
+              <span className="text-gray-500">Period</span>
+              <span className="font-semibold text-gray-900">Valid until {coverageEndDate()}</span>
             </div>
             {member && (
               <div className="flex justify-between">
-                <span className="text-gray-500">Intestatario</span>
+                <span className="text-gray-500">Holder</span>
                 <span className="font-semibold text-gray-900">{member.full_name}</span>
               </div>
             )}
           </div>
           <div className="border-t border-gray-100 mt-5 pt-5 flex justify-between items-baseline">
-            <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Totale</span>
+            <span className="text-[10px] font-semibold uppercase tracking-widest text-gray-400">Total</span>
             <span className="font-serif text-3xl font-bold text-gray-900">
               {settings ? formatEuros(settings.price_cents) : '—'}
             </span>
@@ -424,7 +424,7 @@ export default function MembershipPage() {
         </div>
 
         <p className="text-xs text-gray-400 mb-6">
-          Il pagamento è sicuro e protetto. I dati della carta non vengono mai salvati.
+          Payment is secure. Card details are never stored.
         </p>
 
         {piError && (
@@ -443,16 +443,16 @@ export default function MembershipPage() {
                   <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                   <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
                 </svg>
-                Preparazione…
+                Preparing…
               </>
-            ) : 'PROCEDI AL PAGAMENTO →'}
+            ) : 'PROCEED TO PAYMENT →'}
           </button>
           <button
             onClick={() => { setView('main'); setPiError(null) }}
             disabled={fetching}
             className="w-full border border-gray-300 text-gray-600 hover:bg-gray-50 text-xs font-semibold uppercase tracking-widest py-3 transition-colors disabled:opacity-40"
           >
-            ANNULLA
+            CANCEL
           </button>
         </div>
       </div>
@@ -468,16 +468,16 @@ export default function MembershipPage() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-gray-400">Caricamento…</p>
+        <p className="text-sm text-gray-400">Loading…</p>
       ) : (
         <>
-          {isNewMember && (
+          {isNewMember && !onTrial && (
             <div className="mb-6 border border-forest bg-forest/5 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-widest text-forest mb-1">
-                Benvenuto in Alata Investment Club!
+                Welcome to Alata Investment Club!
               </p>
               <p className="text-sm text-gray-600">
-                Per accedere alla dashboard completa è necessario attivare la tua membership.
+                Activate your membership to open the whole member area.
               </p>
             </div>
           )}
@@ -485,17 +485,17 @@ export default function MembershipPage() {
           {isExpiredParam && !isNewMember && (
             <div className="mb-6 border border-red-400 bg-red-50 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-widest text-red-600">
-                La tua membership è scaduta — rinnova per accedere alla dashboard.
+                Your membership has expired — renew it to open the member area.
               </p>
             </div>
           )}
 
           {member && (
             <div className="border border-gray-200 p-6 mb-6">
-              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-4">I tuoi dati</p>
+              <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-4">Your details</p>
               <div className="space-y-2">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-500">Nome</span>
+                  <span className="text-gray-500">Name</span>
                   <span className="font-semibold text-gray-900">{member.full_name}</span>
                 </div>
                 <div className="flex justify-between text-sm">
@@ -504,7 +504,7 @@ export default function MembershipPage() {
                 </div>
                 {expires && (
                   <div className="flex justify-between text-sm">
-                    <span className="text-gray-500">Scadenza</span>
+                    <span className="text-gray-500">Expires</span>
                     <span className={`font-semibold ${isExpired ? 'text-red-600' : isSoon ? 'text-yellow-700' : 'text-forest'}`}>
                       {formatDate(expires.toISOString())}
                     </span>
@@ -514,30 +514,43 @@ export default function MembershipPage() {
             </div>
           )}
 
+          {onTrial && (
+            <div className="mb-6 border border-forest bg-forest/5 px-5 py-4">
+              <p className="text-xs font-semibold uppercase tracking-widest text-forest mb-1">Free month</p>
+              <p className="text-sm text-gray-600">
+                Your membership is active and free until {formatDate(member!.trial_ends_at!)}.
+                {covered ? ' The annual fee starts on 1 January.' : ' You can pay the annual fee now, or when it ends.'}
+              </p>
+            </div>
+          )}
+
           {isExpired && (
             <div className="mb-6 border border-red-400 bg-red-50 px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-red-600 mb-0.5">Membership scaduta</p>
-              <p className="text-sm text-red-500">Rinnova per riprendere l&apos;accesso completo.</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-red-600 mb-0.5">Membership expired</p>
+              <p className="text-sm text-red-500">Renew to get full access back.</p>
             </div>
           )}
           {isSoon && !isExpired && (
             <div className="mb-6 border border-yellow-400 bg-yellow-50 px-5 py-4">
-              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-700 mb-0.5">Scade tra pochi giorni</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-yellow-700 mb-0.5">Expiring soon</p>
               <p className="text-sm text-yellow-600">
-                La tua membership scade il {expires ? formatDate(expires.toISOString()) : '—'}. Rinnova ora.
+                Your membership expires on {expires ? formatDate(expires.toISOString()) : '—'}. Renew now.
               </p>
             </div>
           )}
           {isActive && (
             <div className="mb-6 border border-forest bg-forest/5 px-5 py-4">
               <p className="text-xs font-semibold uppercase tracking-widest text-forest">
-                Membership attiva fino al {expires ? formatDate(expires.toISOString()) : '—'}
+                Membership active until {expires ? formatDate(expires.toISOString()) : '—'}
               </p>
             </div>
           )}
 
+          {covered ? (
+            !onTrial && <p className="text-sm text-gray-600">You are covered for this year. Renewals for next year open on 1 January.</p>
+          ) : (
           <div className="border border-gray-200 p-6">
-            <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-2">Quota annuale</p>
+            <p className="text-[10px] font-semibold uppercase tracking-widest text-gray-400 mb-2">Annual fee</p>
             <p className="font-serif text-3xl font-bold text-gray-900 mb-1">
               {settings ? formatEuros(settings.price_cents) : '—'}
             </p>
@@ -548,9 +561,10 @@ export default function MembershipPage() {
               onClick={() => setView('summary')}
               className="w-full bg-forest hover:bg-forest-deep text-white text-xs font-semibold uppercase tracking-widest py-4 transition-colors"
             >
-              RINNOVA ORA →
+              {expires ? 'RENEW NOW →' : 'PAY NOW →'}
             </button>
           </div>
+          )}
         </>
       )}
     </div>

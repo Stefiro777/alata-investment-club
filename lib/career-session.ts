@@ -26,7 +26,7 @@ export async function getMemberFromAuthHeader(
   if (!user?.email) return null
   const { data: member } = await supabase
     .from('club_members')
-    .select('id, email, role, membership_expires_at, membership_removed_at')
+    .select('*')
     .eq('email', user.email)
     .maybeSingle()
   return member ?? null

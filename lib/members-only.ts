@@ -27,7 +27,7 @@ export async function getMemberAccess(): Promise<MemberAccess> {
 
   const { data } = await createServiceClient()
     .from('club_members')
-    .select('role, membership_expires_at, membership_removed_at')
+    .select('*')
     .eq('id', member.id)
     .maybeSingle()
   return { authenticated: true, active: isMembershipActive(data), role: data?.role ?? null, email: user.email ?? null }

@@ -8,7 +8,7 @@ import { CareerPriceSection, AboutMetricsSection } from './OverviewSettings'
 import { ABOUT_STATS_KEY, parseAboutStats } from '@/lib/about-stats'
 import { FLAGSHIP_CREDITS_KEY, parseFlagshipCredits } from '@/lib/flagship-credits'
 import { SESSION_PRICE_KEY } from '@/lib/session-price'
-import { isFeeExempt, isMembershipActive } from '@/lib/membership'
+import { isFeeExempt, isMembershipActive, membershipValidUntil } from '@/lib/membership'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,7 +27,7 @@ export default async function BoardOverviewPage() {
   const since30 = new Date(now.getTime() - 30 * 86_400_000).toISOString()
 
   const [members, nextEvents, revenue, applications, settings, costsNoReceipt, partners, invites, careerPrice, aboutStats, flagshipCredits] = await Promise.all([
-    db.from('club_members').select('role, membership_expires_at, membership_removed_at'),
+    db.from('club_members').select('*'),
     db.from('upcoming_events').select('id, title, status, date').gte('date', today).neq('status', 'completed').order('date', { ascending: true }).limit(1),
     db.from('transactions').select('amount').eq('type', 'revenue').gte('date', quarterStart(now)),
     db.from('applications').select('*').gte('created_at', since30).order('created_at', { ascending: false }),
@@ -61,7 +61,7 @@ export default async function BoardOverviewPage() {
 
   const activeMembers = (members.data ?? []).filter(m => isMembershipActive(m, now))
   // The BoD never expires, so it is never "expiring".
-  const expiring = activeMembers.filter(m => !isFeeExempt(m) && new Date(m.membership_expires_at!) < new Date(in30)).length
+  const expiring = activeMembers.filter(m => !isFeeExempt(m) && new Date(membershipValidUntil(m)!) < new Date(in30)).length
 
   const numbers = [
     { value: String(activeMembers.length), label: 'Active members' },

@@ -1,6 +1,6 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { isFeeExempt, isMembershipActive } from '@/lib/membership'
+import { isFeeExempt, isMembershipActive, membershipValidUntil } from '@/lib/membership'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
 
   const { data } = await supabase
     .from('club_members')
-    .select('full_name, role, membership_expires_at, membership_removed_at')
+    .select('*')
     .eq('member_id', id)
     .maybeSingle()
 
@@ -28,6 +28,6 @@ export async function GET(req: NextRequest) {
     name: data.full_name,
     role: data.role,
     // No expiry while exempt: the stored date does not apply.
-    expires_at: isFeeExempt(data) ? null : data.membership_expires_at,
+    expires_at: isFeeExempt(data) ? null : membershipValidUntil(data),
   })
 }
