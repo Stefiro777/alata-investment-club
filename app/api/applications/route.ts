@@ -1,6 +1,6 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { normalizePhone, PHONE_ERROR } from '@/lib/phone'
+import { parseMemberRequest } from '@/lib/member-request'
 import { Resend } from 'resend'
 import { confirmationEmail } from '@/lib/application-emails'
 
@@ -33,7 +33,6 @@ async function sendConfirmation(record: Parameters<typeof confirmationEmail>[0])
   } catch { /* the log is a convenience */ }
 }
 
-const str = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '')
 // POST /api/applications — public. Only the Member request: operating members
 // join by invitation, so the Analyst track is not accepted any more.
 export async function POST(req: NextRequest) {
@@ -48,23 +47,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Only Member requests are accepted.' }, { status: 410 })
   }
 
-  const nome = str(body.nome, 100)
-  const cognome = str(body.cognome, 100)
-  const email = str(body.email, 254)
-  const degree = str(body.degree_programme, 150)
-  const motivazione = str(body.motivazione, 3000)
-
-  if (!nome || !cognome || !degree || !motivazione) {
-    return NextResponse.json({ error: 'Missing required fields' }, { status: 400 })
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return NextResponse.json({ error: 'A valid email is required.' }, { status: 400 })
-  }
-  const telephone = normalizePhone(body.telephone_number)
-  if (!telephone) return NextResponse.json({ error: PHONE_ERROR }, { status: 400 })
-  if (motivazione.split(/\s+/).filter(Boolean).length > 200) {
-    return NextResponse.json({ error: 'Motivation must not exceed 200 words.' }, { status: 400 })
-  }
+  const request = parseMemberRequest(body)
+  if ('error' in request) return NextResponse.json({ error: request.error }, { status: 400 })
+  const { nome, cognome, email, telephone_number, degree_programme, motivazione } = request
 
   // Respect the "applications open" switch server-side too.
   const { data: setting } = await supabase
@@ -77,9 +62,9 @@ export async function POST(req: NextRequest) {
     nome,
     cognome,
     email,
-    telephone_number: telephone,
+    telephone_number,
     anno_di_studio: 'Member request',
-    degree_programme: degree,
+    degree_programme,
     team: 'member',
   }
 

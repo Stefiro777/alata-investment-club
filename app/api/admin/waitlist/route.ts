@@ -7,7 +7,7 @@ export async function GET() {
   if (!(await requirePrivilegedAccess())) return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
   const db = createServiceClient()
   const { data, error } = await db.from('application_waitlist')
-    .select('id, name, email, created_at').order('created_at', { ascending: false })
+    .select('id, name, email, phone, degree_programme, motivation, created_at').order('created_at', { ascending: false })
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
 
   const { data: opening } = await db.from('application_openings')
