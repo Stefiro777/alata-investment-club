@@ -9,6 +9,8 @@
 
 export const ROLES = [
   { value: 'member', label: 'Member' },
+  { value: 'engineering', label: 'Engineering' },
+  { value: 'legal', label: 'Legal' },
   { value: 'lab', label: 'Lab' },
   { value: 'media', label: 'Media' },
   { value: 'career', label: 'Career' },
@@ -19,6 +21,14 @@ export const ROLES = [
 ] as const
 
 export type Role = (typeof ROLES)[number]['value']
+
+/**
+ * Plain members of the club. 'member' is Finance; Engineering and Legal are the
+ * same kind of member: no privileged access and no team.
+ */
+export const GENERAL_ROLES: readonly string[] = ['member', 'engineering', 'legal']
+
+export const isGeneralMember = (role: string | null | undefined) => !!role && GENERAL_ROLES.includes(role)
 
 /** Operative roles: the people who work on Lab, Media and Events. */
 export const ANALYST_ROLES: readonly string[] = ['lab', 'media', 'events']
@@ -53,7 +63,7 @@ export function roleForInviteTeam(team: string | null | undefined): Role {
  */
 export function isAnalyst(role: string | null | undefined, teams?: readonly string[] | null): boolean {
   if (role && ANALYST_ROLES.includes(role)) return true
-  return role === 'member' && !!teams?.some(t => ANALYST_ROLES.includes(t))
+  return isGeneralMember(role) && !!teams?.some(t => ANALYST_ROLES.includes(t))
 }
 
 /** Postgres error of club_members_role_check: the DB does not know the new roles yet. */

@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { roleForTeams, roleForInviteTeam, isAnalyst, roleLabel, isRoleCheckViolation, checkRoleChange, roleWarnings, isPrivilegedRole, SUPERADMIN_EMAIL } from './roles.ts'
+import { roleForTeams, roleForInviteTeam, isAnalyst, roleLabel, isRoleCheckViolation, checkRoleChange, roleWarnings, isGeneralMember, isOperativeRole, ROLES, isPrivilegedRole, SUPERADMIN_EMAIL } from './roles.ts'
 
 test('the role is the main team, in priority order', () => {
   assert.equal(roleForTeams(['events', 'lab']), 'lab')
@@ -68,4 +68,17 @@ test('warnings for a role the data does not support', () => {
   assert.equal(roleWarnings('lab', null, null).length, 2)
   assert.equal(isPrivilegedRole('director'), true)
   assert.equal(isPrivilegedRole('lab'), false)
+})
+
+test('Engineering and Legal are plain members, like Member', () => {
+  for (const role of ['member', 'engineering', 'legal']) {
+    assert.ok(ROLES.some(r => r.value === role), role)
+    assert.equal(isGeneralMember(role), true, role)
+    assert.equal(isPrivilegedRole(role), false, role)
+    assert.equal(isOperativeRole(role), false, role)
+    assert.equal(isAnalyst(role), false, role)
+    assert.equal(isAnalyst(role, ['events']), true, role)
+    assert.deepEqual(roleWarnings(role, [], null), [])
+  }
+  assert.equal(isGeneralMember('lab'), false)
 })

@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { FieldRow, Pill, SegmentedPills } from '@/app/components/member/ui'
 import Portrait from '@/app/components/member/Portrait'
-import { ROLES, isAnalyst, roleLabel, roleWarnings, type Role } from '@/lib/roles'
+import { ROLES, isAnalyst, isGeneralMember, roleLabel, roleWarnings, type Role } from '@/lib/roles'
 import { EVENT_YEARS, formatStudyYear, studyKeyOf } from '@/lib/event-years'
 import {
   Numbers, Toolbar, SearchField, SelectField, Split, CrmTable, CrmRow, NameCell, Sheet, SheetEmpty, Dialog, Tag,
@@ -32,7 +32,7 @@ type Kind = 'all' | 'analyst' | 'member' | 'other'
  * Career, Alumni) is shown by their role. Same rule as lib/roles.ts.
  */
 const kindOf = (m: Pick<Member, 'role' | 'teams'>): Exclude<Kind, 'all'> =>
-  isAnalyst(m.role, m.teams) ? 'analyst' : m.role === 'member' ? 'member' : 'other'
+  isAnalyst(m.role, m.teams) ? 'analyst' : isGeneralMember(m.role) ? 'member' : 'other'
 
 const yearOf = (m: Member) => formatStudyYear(m.study_level, m.study_year)
 
@@ -357,7 +357,7 @@ export default function MembersTable() {
                   </span>
                   <span className={cell(COLUMNS[2])}>
                     <Tag title={kindOf(m) === 'analyst' ? 'Works in Lab, Media or Events' : undefined}>
-                      {kindOf(m) === 'analyst' ? `Analyst · ${roleLabel(m.role) === 'Member' ? teamLabel((m.teams ?? []).find(t => ['lab', 'media', 'events'].includes(t)) ?? '') : roleLabel(m.role)}` : roleLabel(m.role)}
+                      {kindOf(m) === 'analyst' ? `Analyst · ${isGeneralMember(m.role) ? teamLabel((m.teams ?? []).find(t => ['lab', 'media', 'events'].includes(t)) ?? '') : roleLabel(m.role)}` : roleLabel(m.role)}
                     </Tag>
                   </span>
                   <span className={cell(COLUMNS[3], 'text-[12px] text-earth-700')}>{yearOf(m) ?? '—'}</span>
