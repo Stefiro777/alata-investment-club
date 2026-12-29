@@ -1,17 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { Resend } from 'resend'
 import { courseOf, getChatMember, getOpenSlots, getProfile } from '@/lib/alumni-chat-server'
 import { createServiceClient } from '@/lib/supabase-server'
 import { isMembershipActive } from '@/lib/membership'
 import { BOOKING_ERRORS, CONTEXT_MAX, DOCUMENTS_BUCKET, MAX_FILES, bookingWindow, fileError, isBookable, isOwnDocumentPath } from '@/lib/alumni-chat'
-import { alumniBookingEmail } from '@/lib/alumni-chat-email'
+import { alumniBookingEmail, memberBookingEmail } from '@/lib/alumni-chat-email'
+import { sendChatMail } from '@/lib/alumni-chat-send'
 import { roleLabel } from '@/lib/roles'
 
 export const dynamic = 'force-dynamic'
 
 const refuse = (error: string, status: number) => NextResponse.json({ error }, { status })
 
-const FROM = 'Alata Investment Club <noreply@alatainvestmentclub.com>'
 const SITE = 'https://alatainvestmentclub.com'
 
 type Doc = { path: string; name: string; size: number }
@@ -74,21 +73,19 @@ export async function POST(req: NextRequest) {
     else attached = inserted.data
   }
 
-  try {
-    const mail = alumniBookingEmail({
-      alumnusName: alumnus.full_name,
-      member: { name: me.full_name, role: roleLabel(me.role), course: courseOf(me) ?? me.title ?? null, email: me.email, linkedin: me.linkedin_url },
-      startsAt: slot.startsAt,
-      link: profile!.meeting_link!,
-      context,
-      documents: attached.map(d => ({ name: d.name, url: `${SITE}/api/alumni-chat/documents/${d.id}` })),
-    })
-    const sent = await new Resend(process.env.RESEND_API_KEY).emails.send({ from: FROM, to: alumnus.email, ...mail })
-    if (sent.error) throw new Error(sent.error.message)
-    await db.from('alumni_chat_bookings').update({ notified_at: new Date().toISOString() }).eq('id', bookingId)
-  } catch (err) {
-    console.error('[alumni-chat] mail to the alumnus failed:', err)
-  }
+  const sent = await sendChatMail(alumnus.email, alumniBookingEmail({
+    alumnusName: alumnus.full_name,
+    member: { name: me.full_name, role: roleLabel(me.role), course: courseOf(me) ?? me.title ?? null, email: me.email, linkedin: me.linkedin_url },
+    startsAt: slot.startsAt,
+    link: profile!.meeting_link!,
+    context,
+    documents: attached.map(d => ({ name: d.name, url: `${SITE}/api/alumni-chat/documents/${d.id}` })),
+  }))
+  // notified_at is about the alumnus: the Board sees when that mail did not leave.
+  if (sent) await db.from('alumni_chat_bookings').update({ notified_at: new Date().toISOString() }).eq('id', bookingId)
+  await sendChatMail(me.email, memberBookingEmail({
+    memberName: me.full_name, alumnusName: alumnus.full_name, startsAt: slot.startsAt, link: profile!.meeting_link!, context,
+  }))
 
   return NextResponse.json({ id: bookingId })
 }

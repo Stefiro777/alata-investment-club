@@ -5,12 +5,13 @@ import { PageTitle, SectionHeading, pillClass } from '@/app/components/member/ui
 import { createClient } from '@/lib/supabase'
 import { CONTEXT_MAX, DOCUMENTS_BUCKET, FILE_TYPES, MAX_FILES, MONTHLY_LIMIT, NOTICE_HOURS, contentTypeOf, fileError, formatCall, type Slot } from '@/lib/alumni-chat'
 import BookingCalendar from './BookingCalendar'
+import CancelButton from '@/app/components/alumni-chat/CancelButton'
 
 type Alumnus = {
   id: string; name: string; photo: string | null; linkedin: string | null; course: string | null
   company: string | null; position: string | null; bookable: boolean
 }
-type Booking = { id: string; startsAt: string; link: string; alumnus: string }
+type Booking = { id: string; startsAt: string; link: string; alumnus: string; cancelled: boolean }
 type Data = { alumni: Alumnus[]; bookings: Booking[]; window: { open: boolean; closesAt: string | null; opensAt: string }; bookedThisMonth: boolean }
 
 /** Each file goes straight to storage with a one-time URL from the server. */
@@ -83,7 +84,7 @@ export default function AlumniChatPage() {
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.error ?? 'The call could not be booked.')
-      setMessage(`Booked with ${selected.name}, ${formatCall(slot.startsAt)} (Italian time). The call link is under Your calls.`)
+      setMessage(`Booked with ${selected.name}, ${formatCall(slot.startsAt)} (Italian time). The call link is under Your calls and in your email.`)
       setContext('')
       setFiles([])
       load()
@@ -116,7 +117,12 @@ export default function AlumniChatPage() {
                       <span className="font-serif text-[21px] font-medium">{b.alumnus}</span>
                       <span className="block text-[13px] text-earth-600">{formatCall(b.startsAt)} (Italian time)</span>
                     </span>
-                    <a href={b.link} target="_blank" rel="noopener noreferrer" className="rd-italic text-[22px] text-club hover:underline underline-offset-[0.18em]">Join the call</a>
+                    {b.cancelled ? <span className="rd-eyebrow text-[10px] text-earth-500">Cancelled</span> : (
+                      <span className="flex items-baseline gap-5">
+                        <CancelButton id={b.id} startsAt={b.startsAt} onDone={err => { setMessage(null); setError(err); load(); if (selected?.bookable) loadSlots(selected.id) }} />
+                        <a href={b.link} target="_blank" rel="noopener noreferrer" className="rd-italic text-[22px] text-club hover:underline underline-offset-[0.18em]">Join the call</a>
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -167,7 +173,7 @@ export default function AlumniChatPage() {
                     <input type="file" multiple accept={Object.keys(FILE_TYPES).map(e => `.${e}`).join(',')} onChange={e => setFiles([...(e.target.files ?? [])])} className="mt-2 block w-full text-[13px]" />
                   </label>
                   <button type="submit" disabled={busy} className={pillClass({ active: true })}>{busy ? 'Booking…' : 'Book the call'}</button>
-                  <p className="text-[12px] text-earth-600">Your name, course, email and LinkedIn are sent to the alumnus. Bookings cannot be cancelled here.</p>
+                  <p className="text-[12px] text-earth-600">Your name, course, email and LinkedIn are sent to the alumnus. You can cancel from this page until the call starts.</p>
                 </form>
               )}
               {message && <p role="status" className="mt-4 text-[14px]">{message}</p>}

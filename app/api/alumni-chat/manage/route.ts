@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
     const [profile, availability, bookings] = await Promise.all([
       getProfile(found.member.id),
       getAvailability(found.member.id),
-      db.from('alumni_chat_bookings').select('id, member_id, starts_at, context').eq('alumnus_id', found.member.id).order('starts_at', { ascending: false }),
+      db.from('alumni_chat_bookings').select('id, member_id, starts_at, context, cancelled_at').eq('alumnus_id', found.member.id).order('starts_at', { ascending: false }),
     ])
     if (bookings.error) throw new Error(bookings.error.message)
     const ids = bookings.data.map(b => b.member_id)
@@ -47,7 +47,7 @@ export async function GET(req: NextRequest) {
       profile,
       availability,
       bookings: bookings.data.map(b => ({
-        id: b.id, startsAt: b.starts_at, context: b.context,
+        id: b.id, startsAt: b.starts_at, context: b.context, cancelled: !!b.cancelled_at,
         documents: (documents ?? []).filter(d => d.booking_id === b.id).map(d => ({ id: d.id, name: d.name })),
         member: byId.get(b.member_id)?.full_name ?? 'Member', email: byId.get(b.member_id)?.email ?? null,
       })),

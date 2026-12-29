@@ -29,7 +29,7 @@ export async function getAvailability(memberId: string) {
 export async function getOpenSlots(alumnusId: string): Promise<Slot[]> {
   const [rows, taken] = await Promise.all([
     getAvailability(alumnusId),
-    createServiceClient().from('alumni_chat_bookings').select('starts_at').eq('alumnus_id', alumnusId).gte('starts_at', new Date().toISOString()),
+    createServiceClient().from('alumni_chat_bookings').select('starts_at').eq('alumnus_id', alumnusId).is('cancelled_at', null).gte('starts_at', new Date().toISOString()),
   ])
   if (taken.error) throw new Error(taken.error.message)
   return openSlots(rows, (taken.data ?? []).map(b => b.starts_at as string))
