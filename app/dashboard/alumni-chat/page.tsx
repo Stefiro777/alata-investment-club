@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { PageTitle, SectionHeading, pillClass } from '@/app/components/member/ui'
-import { CONTEXT_MAX, MONTHLY_LIMIT, NOTICE_HOURS, formatCall, type Slot } from '@/lib/alumni-chat'
+import { createClient } from '@/lib/supabase'
+import { CONTEXT_MAX, DOCUMENTS_BUCKET, FILE_TYPES, MAX_FILES, MONTHLY_LIMIT, NOTICE_HOURS, contentTypeOf, fileError, formatCall, type Slot } from '@/lib/alumni-chat'
 import BookingCalendar from './BookingCalendar'
 
 type Alumnus = {
@@ -11,6 +12,25 @@ type Alumnus = {
 }
 type Booking = { id: string; startsAt: string; link: string; alumnus: string }
 type Data = { alumni: Alumnus[]; bookings: Booking[] }
+
+/** Each file goes straight to storage with a one-time URL from the server. */
+async function upload(files: File[]) {
+  const done: { path: string; name: string }[] = []
+  for (const file of files) {
+    const res = await fetch('/api/alumni-chat/uploads', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: file.name, size: file.size }),
+    })
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error(j.error ?? 'A document could not be uploaded.')
+    const { error } = await createClient().storage.from(DOCUMENTS_BUCKET)
+      .uploadToSignedUrl(j.path, j.token, file, { contentType: contentTypeOf(file.name) })
+    if (error) throw new Error(`${file.name} could not be uploaded.`)
+    done.push({ path: j.path, name: file.name })
+  }
+  return done
+}
 
 const initials = (name: string) => name.split(' ').map(w => w[0]).slice(0, 2).join('')
 
@@ -21,6 +41,7 @@ export default function AlumniChatPage() {
   const [slots, setSlots] = useState<Slot[] | null>(null)
   const [slot, setSlot] = useState<Slot | null>(null)
   const [context, setContext] = useState('')
+  const [files, setFiles] = useState<File[]>([])
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
 
@@ -52,15 +73,19 @@ export default function AlumniChatPage() {
     setBusy(true)
     setMessage(null)
     try {
+      const problem = files.length > MAX_FILES ? `Attach up to ${MAX_FILES} documents.` : files.map(fileError).find(Boolean)
+      if (problem) throw new Error(problem)
+      const documents = await upload(files)
       const res = await fetch('/api/alumni-chat/book', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ alumnus: selected.id, startsAt: slot.startsAt, context }),
+        body: JSON.stringify({ alumnus: selected.id, startsAt: slot.startsAt, context, documents }),
       })
       const j = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error(j.error ?? 'The call could not be booked.')
       setMessage(`Booked with ${selected.name}, ${formatCall(slot.startsAt)} (Italian time). The call link is under Your calls.`)
       setContext('')
+      setFiles([])
       load()
     } catch (err) {
       setMessage(err instanceof Error ? err.message : 'The call could not be booked.')
@@ -131,6 +156,10 @@ export default function AlumniChatPage() {
                   <label className="block">
                     <span className="rd-eyebrow block text-[10px] text-earth-500">What is the call about?</span>
                     <textarea required maxLength={CONTEXT_MAX} value={context} onChange={e => setContext(e.target.value)} className="rd-field w-full" />
+                  </label>
+                  <label className="block">
+                    <span className="rd-eyebrow block text-[10px] text-earth-500">Documents (optional, up to {MAX_FILES}, 10 MB each)</span>
+                    <input type="file" multiple accept={Object.keys(FILE_TYPES).map(e => `.${e}`).join(',')} onChange={e => setFiles([...(e.target.files ?? [])])} className="mt-2 block w-full text-[13px]" />
                   </label>
                   <button type="submit" disabled={busy} className={pillClass({ active: true })}>{busy ? 'Booking…' : 'Book the call'}</button>
                   <p className="text-[12px] text-earth-600">Your name, course, email and LinkedIn are sent to the alumnus. Bookings cannot be cancelled here.</p>

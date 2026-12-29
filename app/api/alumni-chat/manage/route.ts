@@ -39,6 +39,8 @@ export async function GET(req: NextRequest) {
     const ids = bookings.data.map(b => b.member_id)
     const { data: people } = ids.length ? await db.from('club_members').select('id, full_name, email').in('id', ids) : { data: [] }
     const byId = new Map((people ?? []).map(p => [p.id, p]))
+    const callIds = bookings.data.map(b => b.id)
+    const { data: documents } = callIds.length ? await db.from('alumni_chat_documents').select('id, name, booking_id').in('booking_id', callIds) : { data: [] }
     return NextResponse.json({
       name: found.member.full_name,
       board: found.board,
@@ -46,6 +48,7 @@ export async function GET(req: NextRequest) {
       availability,
       bookings: bookings.data.map(b => ({
         id: b.id, startsAt: b.starts_at, context: b.context,
+        documents: (documents ?? []).filter(d => d.booking_id === b.id).map(d => ({ id: d.id, name: d.name })),
         member: byId.get(b.member_id)?.full_name ?? 'Member', email: byId.get(b.member_id)?.email ?? null,
       })),
     })

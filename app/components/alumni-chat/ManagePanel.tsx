@@ -9,7 +9,7 @@ type Data = {
   board: boolean
   profile: { visible: boolean; meeting_link: string | null; company: string | null; position: string | null } | null
   availability: (AvailabilityRow & { id: string })[]
-  bookings: { id: string; startsAt: string; context: string; member: string; email: string | null }[]
+  bookings: { id: string; startsAt: string; context: string; member: string; email: string | null; documents: { id: string; name: string }[] }[]
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
@@ -117,6 +117,9 @@ export default function ManagePanel({ alumnus }: { alumnus?: string }) {
               <p className="font-serif text-[21px] font-medium">{b.member}</p>
               <p className="text-[13px] text-earth-600">{formatCall(b.startsAt)}{b.email && ` · ${b.email}`}</p>
               <p className="mt-1 whitespace-pre-wrap text-[13px]">{b.context}</p>
+              {b.documents.map(d => (
+                <a key={d.id} href={`/api/alumni-chat/documents/${d.id}`} className="mr-4 text-[13px] text-club underline underline-offset-4">{d.name}</a>
+              ))}
             </li>
           ))}
         </ul>
