@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { archivePath } from '@/lib/archive-path'
 
 const CATEGORIES = ['Legal', 'Delibere', 'Contratti'] as const
 type Category = typeof CATEGORIES[number]
@@ -45,8 +46,9 @@ type Folder = {
 
 async function openDoc(filePath: string | null) {
   if (!filePath) return
-  if (filePath.startsWith('http')) { window.open(filePath, '_blank'); return }
-  const res = await fetch(`/api/admin/archive-signed-url?path=${encodeURIComponent(filePath)}`)
+  const path = archivePath(filePath)
+  if (!path) { window.open(filePath, '_blank'); return }
+  const res = await fetch(`/api/admin/archive-signed-url?path=${encodeURIComponent(path)}`)
   const json = await res.json()
   if (json.signedUrl) window.open(json.signedUrl, '_blank')
 }
@@ -387,10 +389,11 @@ function DocRow({ doc, onDelete, onOpen, hideYearQuarter, onMove, folders, showM
   async function handleDownload() {
     if (!doc.file_url) return
     let url: string
-    if (doc.file_url.startsWith('http')) {
+    const path = archivePath(doc.file_url)
+    if (!path) {
       url = doc.file_url
     } else {
-      const res = await fetch(`/api/admin/archive-signed-url?path=${encodeURIComponent(doc.file_url)}`)
+      const res = await fetch(`/api/admin/archive-signed-url?path=${encodeURIComponent(path)}`)
       const json = await res.json()
       if (!json.signedUrl) return
       url = json.signedUrl
