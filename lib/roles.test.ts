@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { roleForTeams, roleForInviteTeam, isAnalyst, roleLabel, isRoleCheckViolation, checkRoleChange, roleWarnings, isGeneralMember, isOperativeRole, ROLES, isPrivilegedRole, SUPERADMIN_EMAIL } from './roles.ts'
+import { roleForTeams, roleForInviteTeam, isAnalyst, roleLabel, isRoleCheckViolation, checkRoleChange, roleWarnings, isGeneralMember, isOperativeRole, ROLES, teamsForInvite, isPrivilegedRole, SUPERADMIN_EMAIL } from './roles.ts'
 
 test('the role is the main team, in priority order', () => {
   assert.equal(roleForTeams(['events', 'lab']), 'lab')
@@ -81,4 +81,14 @@ test('Engineering and Legal are plain members, like Member', () => {
     assert.deepEqual(roleWarnings(role, [], null), [])
   }
   assert.equal(isGeneralMember('lab'), false)
+})
+
+test('an invitation as Engineering or Legal gives that role and no team', () => {
+  for (const role of ['engineering', 'legal']) {
+    assert.equal(roleForInviteTeam(role), role)
+    assert.deepEqual(teamsForInvite(role), [])
+  }
+  assert.deepEqual(teamsForInvite('lab'), ['lab'])
+  assert.deepEqual(teamsForInvite('alumni'), [])
+  assert.deepEqual(teamsForInvite('member'), [])
 })

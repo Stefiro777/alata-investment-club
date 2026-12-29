@@ -1,6 +1,6 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
-import { isRoleCheckViolation, roleForInviteTeam } from '@/lib/roles'
+import { isRoleCheckViolation, roleForInviteTeam, teamsForInvite } from '@/lib/roles'
 import { checkInviteForAccept, isMissingColumn } from '@/lib/invite-status'
 
 function adminClient() {
@@ -114,12 +114,11 @@ export async function POST(req: NextRequest) {
       email: invite.email,
       full_name: fullName,
       phone,
-      // 'alumni' is only a role now (an old invitation may still carry it): it gives no team.
-      teams: invite.team === 'member' || invite.team === 'alumni' ? [] : [invite.team],
+      teams: teamsForInvite(invite.team),
       lab_subdivision: invite.lab_subdivision ?? null,
     }
 
-    // The role is the team of the invitation (lab, media, events, alumni) or 'member'.
+    // The role is the one the invitation names (a team, or member / engineering / legal).
     // Until the roles SQL widens club_members_role_check, the DB refuses the new values:
     // then the person joins as 'member', with the same teams, and sees no error.
     const role = roleForInviteTeam(invite.team)

@@ -51,9 +51,14 @@ export function roleForTeams(teams: readonly string[] | null | undefined): Role 
   return TEAM_ROLE_PRIORITY.find(t => teams?.includes(t)) ?? 'member'
 }
 
-/** The role for an invitation to a team ('member' = no team). */
+/** The role for an invitation: its team, or the plain-member role it names. */
 export function roleForInviteTeam(team: string | null | undefined): Role {
-  return (TEAM_ROLE_PRIORITY as readonly string[]).includes(team ?? '') ? (team as Role) : 'member'
+  return isOperativeRole(team) || isGeneralMember(team) ? (team as Role) : 'member'
+}
+
+/** The teams an invitation gives: none for plain members, nor for 'alumni' (only a role now). */
+export function teamsForInvite(team: string | null | undefined): string[] {
+  return team && isOperativeRole(team) && team !== 'alumni' ? [team] : []
 }
 
 /**

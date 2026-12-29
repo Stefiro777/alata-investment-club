@@ -10,7 +10,9 @@ const TEAM_LABELS: Record<string, string> = {
   events: 'Events',
   media: 'Media',
   alumni: 'Alumni',
-  member: 'Membro',
+  member: 'Member',
+  engineering: 'Engineering',
+  legal: 'Legal',
 }
 
 const LAB_SUBDIVISION_LABELS: Record<string, string> = {

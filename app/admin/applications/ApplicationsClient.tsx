@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { FieldRow, Pill, SectionHeading, SegmentedPills, Tabs } from '@/app/components/member/ui'
 import { archiveGroups, isClosed, outcomeDate } from '@/lib/application-archive'
 import { LAB_SUBDIVISIONS } from '@/lib/invite'
+import { roleLabel } from '@/lib/roles'
 
 type Application = {
   id: number
@@ -55,6 +56,7 @@ export default function ApplicationsClient() {
   const [message, setMessage] = useState<string | null>(null)
   // Lab invitations need a subdivision, chosen here before sending.
   const [labSub, setLabSub] = useState<string | null>(null)
+  const [memberRole, setMemberRole] = useState('member')
 
   useEffect(() => {
     fetch('/api/admin/applications')
@@ -95,6 +97,7 @@ export default function ApplicationsClient() {
     setSelected(a.id)
     setMessage(null)
     setLabSub(null)
+    setMemberRole('member')
     // Mark as read; before SQL A the status cannot be stored and this is a no-op.
     if (!a.status || a.status === 'new') setStatus(a, 'seen').catch(() => {})
   }
@@ -109,10 +112,10 @@ export default function ApplicationsClient() {
   /** Accept and invite: the existing invite flow (account → annual fee → card). */
   async function acceptAndInvite(a: Application) {
     const d = derive(a)
-    const team = d.track === 'member' ? 'member' : d.first
-    if (!team || !['events', 'media', 'lab', 'member'].includes(team)) { setMessage('No team to invite to.'); return }
+    const team = d.track === 'member' ? memberRole : d.first
+    if (!team || !['events', 'media', 'lab', 'member', 'engineering', 'legal'].includes(team)) { setMessage('No team to invite to.'); return }
     if (team === 'lab' && !labSub) { setMessage('Choose a Lab subdivision first.'); return }
-    if (!confirm(`Send the invitation to ${a.email} (${TEAM[team]})?`)) return
+    if (!confirm(`Send the invitation to ${a.email} (${TEAM[team] ?? roleLabel(team)})?`)) return
     setBusy(true)
     setMessage(null)
     const res = await fetch('/api/invite', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: a.email, team, lab_subdivision: team === 'lab' ? labSub : null }) })
@@ -222,6 +225,12 @@ export default function ApplicationsClient() {
                   <div className="mt-5">
                     <div className="rd-eyebrow mb-2 text-[10px] text-earth-500">Lab subdivision, needed to invite</div>
                     <SegmentedPills size="sm" label="Lab subdivision" options={LAB_SUBDIVISIONS.map(l => ({ value: l.value, label: l.label }))} value={labSub ?? ''} onChange={setLabSub} />
+                  </div>
+                )}
+                {d.track === 'member' && current.status !== 'accepted' && (
+                  <div className="mt-5">
+                    <div className="rd-eyebrow mb-2 text-[10px] text-earth-500">Invite as</div>
+                    <SegmentedPills size="sm" label="Invite as" options={['member', 'engineering', 'legal'].map(v => ({ value: v, label: roleLabel(v) }))} value={memberRole} onChange={setMemberRole} />
                   </div>
                 )}
                 <div className="mt-6 flex flex-wrap items-baseline gap-x-8 gap-y-3">
