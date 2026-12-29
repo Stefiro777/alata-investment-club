@@ -3,18 +3,17 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 
-type Track = 'analyst' | 'member'
 const EVENT = 'join-apply-open'
 
-/** Link to an application form: it reveals the form (hidden until now) and scrolls to it. */
-export function ApplyTrigger({ track, className, children }: { track: Track; className?: string; children: ReactNode }) {
+/** Link to the request form: it reveals the form (hidden until now) and scrolls to it. */
+export function ApplyTrigger({ className, children }: { className?: string; children: ReactNode }) {
   return (
     <a
-      href={`#apply-${track}`}
+      href="#apply-member"
       className={className}
       onClick={e => {
         e.preventDefault()
-        window.dispatchEvent(new CustomEvent<Track>(EVENT, { detail: track }))
+        window.dispatchEvent(new CustomEvent(EVENT))
       }}
     >
       {children}
@@ -22,20 +21,19 @@ export function ApplyTrigger({ track, className, children }: { track: Track; cla
   )
 }
 
-/** An application section that stays out of the page until its own button is pressed. */
-export function ApplyGate({ track, className, children }: { track: Track; className: string; children: ReactNode }) {
+/** The request section stays out of the page until its button is pressed. */
+export function ApplyGate({ className, children }: { className: string; children: ReactNode }) {
   const [shown, setShown] = useState(false)
   const ref = useRef<HTMLElement>(null)
   const pending = useRef(false)
 
   useEffect(() => {
     const open = () => { pending.current = true; setShown(true) }
-    const onEvent = (e: Event) => { if ((e as CustomEvent<Track>).detail === track) open() }
-    window.addEventListener(EVENT, onEvent)
-    // Arriving on /join-us#apply-analyst (or #apply-member) opens that form.
-    const raf = requestAnimationFrame(() => { if (location.hash === `#apply-${track}`) open() })
-    return () => { window.removeEventListener(EVENT, onEvent); cancelAnimationFrame(raf) }
-  }, [track])
+    window.addEventListener(EVENT, open)
+    // Arriving on /join-us#apply-member opens the form.
+    const raf = requestAnimationFrame(() => { if (location.hash === '#apply-member') open() })
+    return () => { window.removeEventListener(EVENT, open); cancelAnimationFrame(raf) }
+  }, [])
 
   useEffect(() => {
     if (shown && pending.current) {
@@ -45,5 +43,5 @@ export function ApplyGate({ track, className, children }: { track: Track; classN
   }, [shown])
 
   if (!shown) return null
-  return <section ref={ref} id={`apply-${track}`} className={className}>{children}</section>
+  return <section ref={ref} id="apply-member" className={className}>{children}</section>
 }
