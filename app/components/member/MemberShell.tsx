@@ -40,6 +40,8 @@ export function visibleTeams(p: ShellProfile) {
 }
 
 function active(pathname: string, href: string) {
+  // "My availability" sits under Alumni Chat but has its own entry.
+  if (href === '/dashboard/alumni-chat') return pathname === href
   return href === '/dashboard' ? pathname === '/dashboard' : pathname === href || pathname.startsWith(href + '/')
 }
 
@@ -95,9 +97,10 @@ export default function MemberShell({ profile, children }: { profile: ShellProfi
               {teams.map(t => item(`/dashboard/team/${t.slug}`, t.label, t.icon))}
             </>
           )}
-          {privileged && (
+          {(profile.role === 'alumni' || privileged) && (
             <div className="mt-[26px] border-t border-ivory/10 pt-2">
-              {item('/admin', 'Board panel', 'tools')}
+              {profile.role === 'alumni' && item('/dashboard/alumni-chat/me', 'My availability', 'calendar')}
+              {privileged && item('/admin', 'Board panel', 'tools')}
             </div>
           )}
         </nav>
