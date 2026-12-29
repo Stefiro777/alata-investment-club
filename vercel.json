@@ -5,8 +5,8 @@
       "schedule": "0 9 * * *"
     },
     {
-      "path": "/api/cron/weekly-events",
-      "schedule": "0 17 * * 0"
+      "path": "/api/cron/application-waitlist",
+      "schedule": "0 8 * * *"
     }
   ]
 }

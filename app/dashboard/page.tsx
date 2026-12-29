@@ -196,6 +196,7 @@ export default function DashboardPage() {
         <Pill href="/events" solid>All events</Pill>
         {canManageEvents && <Pill href="/dashboard/team/events">Manage events</Pill>}
         <Pill href="/dashboard/calendar">My calendar</Pill>
+        <Pill href="/dashboard/mentorship">Mentorship</Pill>
       </div>
 
       {/* Teams, on mobile (the desktop sidebar already lists them) */}

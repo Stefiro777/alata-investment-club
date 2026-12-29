@@ -38,9 +38,22 @@ export default function OverviewSwitches({ applicationsOpen, nextEvent }: { appl
     setBusy('apps')
     setError(null)
     const value = !apps
-    const { error } = await createClient().from('settings').upsert({ key: 'applications_open', value: value ? 'true' : 'false' }, { onConflict: 'key' })
-    if (error) setError(error.message)
-    else setApps(value)
+    try {
+      if (value) {
+        const { waiting } = await (await fetch('/api/admin/applications/switch')).json()
+        const who = waiting === null || waiting === undefined ? 'The people on the waiting list' : `${waiting} people on the waiting list`
+        if (waiting !== 0 && !confirm(`Open applications? ${who} will receive an email.`)) { setBusy(null); return }
+      }
+      const res = await fetch('/api/admin/applications/switch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ open: value }) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) setError(json.error ?? 'Could not save.')
+      else {
+        setApps(value)
+        if (json.warning) setError(json.warning)
+      }
+    } catch {
+      setError('Network error. Please try again.')
+    }
     setBusy(null)
   }
 
