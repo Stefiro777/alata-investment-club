@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { roleLabel } from '@/lib/roles'
-import { isFeeExempt, isMembershipActive, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
+import { isFeeExempt, isMembershipActive, isOnTrial, membershipValidUntil, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
 
 export const metadata: Metadata = {
   title: 'Membership verification — Alata Investment Club',
@@ -25,7 +25,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ memberI
 
   const { data } = await supabase
     .from('club_members')
-    .select('full_name, role, membership_expires_at, membership_removed_at')
+    .select('*')
     .eq('member_id', memberId)
     .maybeSingle()
 
@@ -42,7 +42,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ memberI
         {valid && data ? (
           <>
             <h1 className="rd-display mt-4 text-[clamp(44px,8vw,80px)]">{data.full_name}</h1>
-            <p className="rd-italic mt-3 text-[clamp(26px,3vw,34px)]">Active member</p>
+            <p className="rd-italic mt-3 text-[clamp(26px,3vw,34px)]">{isOnTrial(data) ? 'Active member · free month' : 'Active member'}</p>
             <dl className="mt-10 grid max-w-[520px] grid-cols-2 gap-6 border-t border-ivory/30 pt-6">
               <div>
                 <dt className="text-[13px] text-ivory/70">Role</dt>
@@ -50,7 +50,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ memberI
               </div>
               <div>
                 <dt className="text-[13px] text-ivory/70">Valid until</dt>
-                <dd className="rd-display mt-1 text-[24px]">{isFeeExempt(data) ? FEE_EXEMPT_VALIDITY : fmtDate(data.membership_expires_at!)}</dd>
+                <dd className="rd-display mt-1 text-[24px]">{isFeeExempt(data) ? FEE_EXEMPT_VALIDITY : fmtDate(membershipValidUntil(data)!)}</dd>
               </div>
             </dl>
             <p className="mt-8 text-[12px] tracking-[0.06em] text-ivory/60">Card {memberId}</p>

@@ -7,6 +7,7 @@ import { normalizePhone, PHONE_ERROR } from '@/lib/phone'
 import { EVENT_PAST_ERROR, isEventPast } from '@/lib/event-past'
 import { getMemberAccess, MEMBERS_ONLY_ERROR } from '@/lib/members-only'
 import { isYearAllowed, yearRestrictedError } from '@/lib/event-years'
+import { audienceProblem, isAudienceRestricted } from '@/lib/event-audience'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM = 'Alata Investment Club <noreply@alatainvestmentclub.com>'
@@ -99,6 +100,13 @@ export async function POST(req: NextRequest) {
           { status: access.authenticated ? 403 : 401 },
         )
       }
+    }
+
+    // Events reserved to a group: only an active member of it, signing up themselves.
+    if (isAudienceRestricted(eventRowForValidation)) {
+      const viewer = await getMemberAccess()
+      const problem = audienceProblem(eventRowForValidation, viewer, [email])
+      if (problem) return NextResponse.json(problem, { status: viewer.authenticated ? 403 : 401 })
     }
 
     // Events reserved to some years of study: checked on the year declared in the form,

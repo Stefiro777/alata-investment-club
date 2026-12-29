@@ -13,6 +13,7 @@ import { checkStock, decrementMerchStock, type StockCheckProduct } from '@/lib/m
 import { isMerchPagePublished } from '@/lib/merch-visibility'
 import { isEventPast, TICKET_PAST_ERROR } from '@/lib/event-past'
 import { isYearAllowed, yearRestrictedError } from '@/lib/event-years'
+import { audienceProblem, isAudienceRestricted, type AudienceFields } from '@/lib/event-audience'
 import {
   reserveSeats, releaseReservations, attachReservationsToSession, type SeatReservation,
 } from '@/lib/event-seats'
@@ -139,7 +140,8 @@ export async function POST(req: NextRequest) {
   // ── Determine active membership from the verified session token — never
   // trust a client-asserted "isMember" flag. Same pattern as career/book.
   const authHeader = req.headers.get('authorization')
-  let isActiveMember = isMembershipActive(await getMemberFromAuthHeader(supabaseAdmin, authHeader))
+  const headerMember = await getMemberFromAuthHeader(supabaseAdmin, authHeader)
+  let isActiveMember = isMembershipActive(headerMember)
 
   // ── Recompute every item's real price server-side — the client-submitted
   // priceCents is only ever used as a cart-display hint, never trusted here.
@@ -169,12 +171,27 @@ export async function POST(req: NextRequest) {
   // ── Members-only events: verified server-side (cookie session or bearer token),
   // so hiding the button in the UI is never the only protection.
   // ── Events reserved to some years of study: every registration must declare an allowed year.
-  // allowed_years is read apart and tolerates a missing column (no restriction until it exists).
-  if (ticketEventIds.length && (eventRegistrations ?? []).length) {
-    const { data: yearRows } = await supabaseAdmin.from('upcoming_events').select('id, allowed_years').in('id', ticketEventIds)
-    for (const row of (yearRows ?? []) as { id: string; allowed_years: string[] | null }[]) {
+  // ── Events reserved to a group (Finance, Engineering…): only the person's own ticket.
+  // Read with * so a column not migrated yet just means no restriction; a failed read blocks.
+  if (ticketEventIds.length) {
+    const { data: ruleRows, error: rulesErr } = await supabaseAdmin.from('upcoming_events').select('*').in('id', ticketEventIds)
+    if (rulesErr) return NextResponse.json({ error: 'Failed to verify the events' }, { status: 500 })
+    const rows = (ruleRows ?? []) as ({ id: string; allowed_years?: string[] | null } & AudienceFields)[]
+    for (const row of rows) {
       const bad = (eventRegistrations ?? []).find(r => r.eventId === row.id && !isYearAllowed(row.allowed_years, r.annoStudio))
       if (bad) return NextResponse.json({ error: yearRestrictedError(row.allowed_years), code: 'year_restricted', eventId: row.id }, { status: 403 })
+    }
+    const restricted = rows.filter(row => isAudienceRestricted(row))
+    if (restricted.length) {
+      const viewer = headerMember
+        ? { authenticated: true, active: isActiveMember, role: headerMember.role, email: headerMember.email }
+        : await getMemberAccess()
+      for (const row of restricted) {
+        const emails = (eventRegistrations ?? []).filter(r => r.eventId === row.id).map(r => r.email)
+        const seats = items.filter(i => i.type === 'ticket' && i.referenceId === row.id).reduce((n, i) => n + (i.quantity ?? 1), 0)
+        const problem = audienceProblem(row, viewer, emails, seats)
+        if (problem) return NextResponse.json({ ...problem, eventId: row.id }, { status: viewer.authenticated ? 403 : 401 })
+      }
     }
   }
 

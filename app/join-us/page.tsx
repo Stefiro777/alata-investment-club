@@ -86,7 +86,7 @@ export default async function JoinUsPage() {
                 {[
                   ['Send your request', 'A few lines about you.'],
                   ['We check the fit', 'We read every request. We want the right people in the room.'],
-                  ['Pay the annual fee', 'Renewed every year. Then your card arrives.'],
+                  ['Join, first month free', 'Your card is ready at once. Then the annual fee, renewed every year.'],
                 ].map(([t, b], i) => (
                   <li key={t} className="grid grid-cols-[48px_minmax(0,1fr)] items-baseline">
                     <span className="rd-italic rd-num text-[36px] leading-[1.12]">{i + 1}</span>
@@ -112,7 +112,7 @@ export default async function JoinUsPage() {
               <h2 className="rd-display text-[clamp(52px,6vw,72px)] leading-[1.12]">Become a <em>Member</em></h2>
               <p className="mt-8 max-w-[380px] text-[15px] leading-[1.7] text-earth-700">Tell us a little about you. No CV needed.</p>
               <p className="mt-4 max-w-[380px] text-[13px] leading-[1.7] text-earth-500">
-                We review every request. If it is a good fit, you receive the payment link for the annual fee and your membership card.
+                We review every request. If it is a good fit, you receive an invitation: your first month is free, then you pay the annual fee.
               </p>
             </div>
             <JoinForm />

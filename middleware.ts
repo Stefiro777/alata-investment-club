@@ -2,6 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
 import { membershipGate } from '@/lib/membership'
+import { startTrialIfDue } from '@/lib/start-trial'
 
 const MEMBERSHIP_EXEMPT_EMAIL = 'finullistefano@gmail.com'
 
@@ -63,36 +64,36 @@ export async function middleware(request: NextRequest) {
       path === '/dashboard' ||
       path.startsWith('/dashboard/membership')
 
-    if (!isExpiredExempt) {
-      try {
-        const adminClient = createSupabaseAdmin(
-          process.env.NEXT_PUBLIC_SUPABASE_URL!,
-          process.env.SUPABASE_SERVICE_ROLE_KEY!
-        )
-        const { data: member } = await adminClient
-          .from('club_members')
-          .select('role, membership_expires_at, membership_removed_at')
-          .eq('email', user.email ?? '')
-          .maybeSingle()
+    try {
+      const adminClient = createSupabaseAdmin(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!
+      )
+      const { data: row } = await adminClient
+        .from('club_members')
+        .select('*')
+        .eq('email', user.email ?? '')
+        .maybeSingle()
 
-        if (member) {
-          // The rules (BoD exemption, removal, grace period) live in lib/membership.ts.
-          const gate = membershipGate(member)
-          if (gate === 'never_paid') {
-            // New member, needs to activate
-            const url = new URL('/dashboard/membership', request.url)
-            url.searchParams.set('new', 'true')
-            return NextResponse.redirect(url)
-          }
-          if (gate !== 'open') {
-            const url = new URL('/dashboard', request.url)
-            url.searchParams.set('membership', gate)
-            return NextResponse.redirect(url)
-          }
+      if (row) {
+        // The first visit to any dashboard page starts a new member's free month.
+        const member = await startTrialIfDue(adminClient, row)
+        // The rules (BoD exemption, removal, trial, grace period) live in lib/membership.ts.
+        const gate = isExpiredExempt ? 'open' : membershipGate(member)
+        if (gate === 'never_paid') {
+          // New member, needs to activate
+          const url = new URL('/dashboard/membership', request.url)
+          url.searchParams.set('new', 'true')
+          return NextResponse.redirect(url)
         }
-      } catch {
-        // Non-blocking: if check fails, let the request through
+        if (gate !== 'open') {
+          const url = new URL('/dashboard', request.url)
+          url.searchParams.set('membership', gate)
+          return NextResponse.redirect(url)
+        }
       }
+    } catch {
+      // Non-blocking: if check fails, let the request through
     }
   }
 

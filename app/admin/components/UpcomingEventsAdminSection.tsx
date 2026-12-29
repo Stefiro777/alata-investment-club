@@ -6,6 +6,7 @@ import { isEventFull } from '@/lib/event-capacity'
 import Image from 'next/image'
 import { createClient } from '@/lib/supabase'
 import { EVENT_YEARS, cleanAllowedYears } from '@/lib/event-years'
+import { AUDIENCE_OPTIONS, audienceLabels, cleanAudience } from '@/lib/event-audience'
 import type { UpcomingEvent, EventRegistration } from '@/lib/types'
 import { slugify } from '@/lib/slug'
 import { Pill, SegmentedPills, SectionHeading } from '@/app/components/member/ui'
@@ -32,6 +33,11 @@ type FormState = {
   members_only: boolean
   /** Years of study the event is reserved to; empty = everyone. */
   allowed_years: string[]
+  /** Groups the event is reserved to; empty = everyone. */
+  audience: string[]
+  audience_mode: 'exclusive' | 'priority'
+  /** datetime-local value: when a priority event opens to everyone. */
+  audience_open_at: string
   slug: string
 }
 
@@ -51,6 +57,9 @@ const EMPTY_FORM: FormState = {
   capacity: '',
   members_only: false,
   allowed_years: [],
+  audience: [],
+  audience_mode: 'exclusive',
+  audience_open_at: '',
   slug: '',
 }
 
@@ -71,12 +80,25 @@ function eventToForm(ev: UpcomingEvent): FormState {
     capacity: ev.capacity != null ? String(ev.capacity) : '',
     members_only: !!ev.members_only,
     allowed_years: ev.allowed_years ?? [],
+    audience: ev.audience ?? [],
+    audience_mode: ev.audience_mode ?? 'exclusive',
+    audience_open_at: toLocalInput(ev.audience_open_at),
     slug: ev.slug ?? '',
   }
 }
 
+const missingOpenDate = (form: FormState) => form.audience.length > 0 && form.audience_mode === 'priority' && !form.audience_open_at
+const OPEN_DATE_ERROR = 'Set the date when the event opens to everyone.'
+
+function toLocalInput(iso: string | null | undefined) {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
 /** hadYears: the event already carries a year list, so an emptied list must be written back (null). */
-function formToPayload(form: FormState, hadYears = false) {
+function formToPayload(form: FormState, hadYears = false, hadAudience = false) {
+  const audience = cleanAudience(form.audience)
   const ticketCents = form.ticket_price_eur ? Math.round(parseFloat(form.ticket_price_eur) * 100) : null
   const memberCents = form.member_price_eur ? Math.round(parseFloat(form.member_price_eur) * 100) : null
   const capacityNum = form.capacity.trim() ? Math.floor(Number(form.capacity)) : null
@@ -97,6 +119,11 @@ function formToPayload(form: FormState, hadYears = false) {
     members_only: form.members_only,
     // Left out while unused, so saving keeps working before the allowed_years column exists.
     ...(form.allowed_years.length > 0 || hadYears ? { allowed_years: cleanAllowedYears(form.allowed_years) } : {}),
+    ...(audience || hadAudience ? {
+      audience,
+      audience_mode: audience ? form.audience_mode : null,
+      audience_open_at: audience && form.audience_mode === 'priority' ? new Date(form.audience_open_at).toISOString() : null,
+    } : {}),
     slug: form.slug.trim() || slugify(form.title) || `event-${Date.now().toString(36)}`,
   }
 }
@@ -499,6 +526,7 @@ function AddEventModal({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
     if (!form.date || !form.title.trim()) return
+    if (missingOpenDate(form)) { setError(OPEN_DATE_ERROR); return }
     setSaving(true)
     setError(null)
 
@@ -745,11 +773,12 @@ function EventSheet({
 
   async function handleSave() {
     if (!form.date || !form.title.trim()) { setError('Title and date are required.'); return }
+    if (missingOpenDate(form)) { setError(OPEN_DATE_ERROR); return }
     setSaving(true)
     setError(null)
     const { data, error: err } = await createClient()
       .from('upcoming_events')
-      .update(formToPayload(form, (event.allowed_years?.length ?? 0) > 0))
+      .update(formToPayload(form, (event.allowed_years?.length ?? 0) > 0, (event.audience?.length ?? 0) > 0))
       .eq('id', event.id)
       .select('*')
       .single()
@@ -896,6 +925,41 @@ function EventSheet({
             </label>
           </div>
           <div className="sm:col-span-2">
+            <div className={`${labelCls} mb-2`}>Audience</div>
+            <div role="group" aria-label="Audience" className="flex flex-wrap gap-1.5">
+              {AUDIENCE_OPTIONS.map(o => {
+                const on = form.audience.includes(o.value)
+                return (
+                  <Pill key={o.value} size="sm" active={on} onClick={() => { setSaved(false); setForm(prev => ({ ...prev, audience: on ? prev.audience.filter(v => v !== o.value) : [...prev.audience, o.value] })) }}>
+                    {o.label}
+                  </Pill>
+                )
+              })}
+            </div>
+            {form.audience.length > 0 && (
+              <div className="mt-3 space-y-3">
+                <SegmentedPills
+                  size="sm"
+                  label="Audience mode"
+                  options={[{ value: 'exclusive', label: 'Exclusive' }, { value: 'priority', label: 'Priority' }]}
+                  value={form.audience_mode}
+                  onChange={v => { setSaved(false); setForm(prev => ({ ...prev, audience_mode: v as 'exclusive' | 'priority' })) }}
+                />
+                {form.audience_mode === 'priority' && (
+                  <label className="block">
+                    <span className={labelCls}>Opens to everyone on</span>
+                    <input type="datetime-local" value={form.audience_open_at} onChange={e => set('audience_open_at', e.target.value)} className={fieldCls} />
+                  </label>
+                )}
+              </div>
+            )}
+            <p className="mt-2 text-[11px] leading-[1.5] text-earth-600">
+              {form.audience.length === 0
+                ? 'None selected: everyone can register.'
+                : `Active members of these groups only${form.audience_mode === 'priority' ? ', until the date above; then everyone' : ''}. Each signs up with their own account. External registration links are not checked.`}
+            </p>
+          </div>
+          <div className="sm:col-span-2">
             <div className={`${labelCls} mb-2`}>Reserved to</div>
               <div role="group" aria-label="Reserved to years of study" className="flex flex-wrap gap-1.5">
                 {EVENT_YEARS.map(y => {
@@ -981,7 +1045,7 @@ function EventRow({ ev, selected, muted, regCount, taken, onSelect }: {
 }) {
   const d = new Date(ev.date + 'T00:00:00')
   const seats = ev.capacity ? `${taken ?? regCount} of ${ev.capacity} registered` : `${regCount} registered`
-  const meta = [ev.members_only ? 'Members' : null, ev.location, seats].filter(Boolean).join(' · ')
+  const meta = [ev.members_only ? 'Members' : null, ev.audience?.length ? audienceLabels(ev.audience) : null, ev.location, seats].filter(Boolean).join(' · ')
   return (
     <li className={`border-b border-night/20 ${selected ? 'bg-night/[0.04]' : ''}`}>
       <button type="button" onClick={onSelect} aria-current={selected} className={`grid w-full grid-cols-[48px_minmax(0,1fr)_auto] items-start gap-x-4 px-1 py-4 text-left transition-colors hover:bg-night/[0.03] ${muted ? 'opacity-65' : ''}`}>

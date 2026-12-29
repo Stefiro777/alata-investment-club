@@ -11,7 +11,8 @@ import { DASHBOARD_QUOTES } from '@/lib/dashboard-quotes'
 import { isPubliclyHidden } from '@/lib/public-filters'
 import { Section, Row, FieldRow, Pill, ProgressRule } from '@/app/components/member/ui'
 import { gettingStartedFor } from '@/lib/getting-started'
-import { isFeeExempt } from '@/lib/membership'
+import { isFeeExempt, isOnTrial, isAlreadyPaid, membershipValidUntil } from '@/lib/membership'
+import { canRequestLetter } from '@/lib/confirmation-letter'
 
 type NextEvent = {
   id: string; slug: string | null; title: string; date: string; status: string | null
@@ -72,15 +73,20 @@ function MembershipNotice({ profile }: { profile: MemberProfile }) {
   // No fee, nothing to say (also for an old ?membership= link).
   if (isFeeExempt(profile)) return null
 
+  const day = (d: string | Date) => new Date(d).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome' })
+  const onTrial = isOnTrial(profile)
+  // Nothing to pay while the current year is already covered.
+  const covered = isAlreadyPaid(membershipValidUntil(profile))
   let text: string | null = null
   if (flag === 'removed') text = 'You are no longer part of the membership. For information, write to the Board.'
+  else if (onTrial) text = `Your free month ends on ${day(profile.trial_ends_at!)}.${covered ? '' : ' You can pay now.'}`
   else if (flag === 'expired' || (days !== null && days < 0)) text = 'Your membership has expired. Renew it to open the rest of the area.'
-  else if (days !== null && days <= 30) text = `Your membership expires on ${exp!.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`
+  else if (days !== null && days <= 30) text = `Your membership expires on ${day(exp!)}.${covered ? ' Renewals open on 1 January.' : ''}`
   if (!text) return null
   return (
     <div role="status" className="mb-8 flex flex-wrap items-center justify-between gap-4 border-y border-night/20 py-4">
       <p className="text-[14px]">{text}</p>
-      {flag !== 'removed' && <Link href="/dashboard/membership" className="rd-italic text-[22px] text-club hover:underline underline-offset-[0.18em]">Renew</Link>}
+      {flag !== 'removed' && !covered && <Link href="/dashboard/membership" className="rd-italic text-[22px] text-club hover:underline underline-offset-[0.18em]">{onTrial ? 'Pay now' : 'Renew'}</Link>}
     </div>
   )
 }
@@ -199,6 +205,7 @@ export default function DashboardPage() {
       <div className="mt-4 flex flex-wrap gap-2.5">
         <Pill href="/events" solid>All events</Pill>
         {canManageEvents && <Pill href="/dashboard/team/events">Manage events</Pill>}
+        {canRequestLetter(profile) && <Pill href="/dashboard/confirmation">Membership letter</Pill>}
         <Pill href="/dashboard/calendar">My calendar</Pill>
         <Pill href="/dashboard/mentorship">Mentorship</Pill>
       </div>

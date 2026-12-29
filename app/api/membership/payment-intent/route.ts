@@ -1,7 +1,7 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
-import { isFeeExempt, FEE_EXEMPT_ERROR } from '@/lib/membership'
+import { isFeeExempt, FEE_EXEMPT_ERROR, isAlreadyPaid, ALREADY_PAID_ERROR, membershipValidUntil } from '@/lib/membership'
 
 export async function POST(req: NextRequest) {
   try {
@@ -20,7 +20,7 @@ export async function POST(req: NextRequest) {
     // Step 2: member lookup
     const { data: member, error: memberErr } = await supabaseAdmin
       .from('club_members')
-      .select('id, full_name, email, role, membership_removed_at')
+      .select('*')
       .eq('email', user.email ?? '')
       .maybeSingle()
     if (memberErr || !member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
@@ -29,6 +29,10 @@ export async function POST(req: NextRequest) {
     }
     if (member.membership_removed_at) {
       return NextResponse.json({ error: 'Your membership was removed. Please contact the board.' }, { status: 403 })
+    }
+
+    if (isAlreadyPaid(membershipValidUntil(member))) {
+      return NextResponse.json({ error: ALREADY_PAID_ERROR }, { status: 409 })
     }
 
     // Step 3: membership_settings

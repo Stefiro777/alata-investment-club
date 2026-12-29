@@ -1,8 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  computeMembershipExpiry, renewalRuleFromSettings, DEFAULT_RENEWAL_RULE,
-  isFeeExempt, isMembershipActive, membershipGate,
+  computeMembershipExpiry, expiryAfterPayment, isAlreadyPaid, trialEnd, needsTrialStart, trialReminderStage,
+  isFeeExempt, isMembershipActive, isOnTrial, membershipGate, membershipValidUntil,
 } from './membership.ts'
 
 const NOW = new Date('2027-03-01T12:00:00Z') // past 31/12/2026 and its grace period
@@ -51,30 +51,61 @@ test('normal members: active until the expiry, then grace, removal cuts at once'
 const iso = (s: string) => computeMembershipExpiry(new Date(s)).toISOString()
 
 // 31/12 23:59:59 in Europe/Rome (CET, UTC+1 in winter) is 22:59:59Z.
-test('paid before the 1 October cutoff: expires 31/12 of the same year', () => {
-  assert.equal(iso('2026-03-15T10:00:00Z'), '2026-12-31T22:59:59.000Z')
-  assert.equal(iso('2026-09-30T21:59:59Z'), '2026-12-31T22:59:59.000Z') // 30/9 23:59:59 Rome
+test('every fee expires on 31/12 of the year it is paid, whatever the month', () => {
+  assert.equal(iso('2027-01-02T10:00:00Z'), '2027-12-31T22:59:59.000Z')
+  assert.equal(iso('2027-10-05T10:00:00Z'), '2027-12-31T22:59:59.000Z')
+  assert.equal(iso('2027-12-31T12:00:00Z'), '2027-12-31T22:59:59.000Z')
+  assert.equal(iso('2026-12-31T23:30:00Z'), '2027-12-31T22:59:59.000Z') // already 2027 in Rome
 })
 
-test('paid from the 1 October cutoff: expires 31/12 of the next year', () => {
-  assert.equal(iso('2026-09-30T22:00:00Z'), '2027-12-31T22:59:59.000Z') // 1/10 00:00 Rome
-  assert.equal(iso('2026-10-05T10:00:00Z'), '2027-12-31T22:59:59.000Z')
-  assert.equal(iso('2026-12-31T12:00:00Z'), '2027-12-31T22:59:59.000Z')
+test('a payment never shortens a later date; a paid year cannot be paid again', () => {
+  const now = new Date('2026-12-29T12:00:00Z')
+  assert.equal(expiryAfterPayment('2027-12-31T22:59:59.000Z', now).toISOString(), '2027-12-31T22:59:59.000Z')
+  assert.equal(expiryAfterPayment(null, now).toISOString(), '2026-12-31T22:59:59.000Z')
+  assert.equal(isAlreadyPaid('2026-12-31T23:59:59.000Z', now), true)
+  assert.equal(isAlreadyPaid('2026-12-31T22:59:59.000Z', new Date('2027-01-02T12:00:00Z')), false)
+  assert.equal(isAlreadyPaid(null, now), false)
 })
 
-test('the year is read in Rome, not UTC (New Year boundary)', () => {
-  // 31/12/2026 23:30 UTC is already 1/1/2027 00:30 in Rome
-  assert.equal(iso('2026-12-31T23:30:00Z'), '2027-12-31T22:59:59.000Z')
+const trial = (ends: string | null, extra = {}) => ({ ...fields('member', null), trial_eligible: true, trial_ends_at: ends, ...extra })
+const end = (s: string) => trialEnd(new Date(s)).toISOString()
+
+test('the free month is one calendar month and never goes past 31/12', () => {
+  assert.equal(end('2027-03-10T09:00:00Z'), '2027-04-10T08:00:00.000Z') // same Rome time across DST
+  assert.equal(end('2027-01-31T09:00:00Z'), '2027-02-28T09:00:00.000Z')
+  assert.equal(end('2027-11-20T09:00:00Z'), '2027-12-20T09:00:00.000Z')
+  assert.equal(end('2027-12-10T09:00:00Z'), '2027-12-31T22:59:59.000Z')
 })
 
-test('a custom cutoff is honoured', () => {
-  const rule = { cutoffMonth: 11, cutoffDay: 15 }
-  assert.equal(computeMembershipExpiry(new Date('2026-11-14T12:00:00Z'), rule).toISOString(), '2026-12-31T22:59:59.000Z')
-  assert.equal(computeMembershipExpiry(new Date('2026-11-15T12:00:00Z'), rule).toISOString(), '2027-12-31T22:59:59.000Z')
+test('the free month starts once, only for new members', () => {
+  assert.equal(needsTrialStart(trial(null), NOW), true)
+  assert.equal(needsTrialStart(trial('2027-01-01T00:00:00Z'), NOW), false) // already used
+  assert.equal(needsTrialStart(fields('member', null), NOW), false) // existing member
+  assert.equal(needsTrialStart(trial(null, { role: 'bod' }), NOW), false)
+  assert.equal(needsTrialStart(trial(null, { membership_expires_at: LAST_YEAR }), new Date('2026-12-01T00:00:00Z')), false)
 })
 
-test('renewalRuleFromSettings falls back to the default on bad input', () => {
-  assert.deepEqual(renewalRuleFromSettings(null), DEFAULT_RENEWAL_RULE)
-  assert.deepEqual(renewalRuleFromSettings({ renewal_cutoff_month: 13, renewal_cutoff_day: 1 }), DEFAULT_RENEWAL_RULE)
-  assert.deepEqual(renewalRuleFromSettings({ renewal_cutoff_month: 9, renewal_cutoff_day: 15 }), { cutoffMonth: 9, cutoffDay: 15 })
+test('during the free month the member is active; after it the normal block, with no grace', () => {
+  const m = trial('2027-03-05T12:00:00Z')
+  assert.equal(isMembershipActive(m, NOW), true)
+  assert.equal(isOnTrial(m, NOW), true)
+  assert.equal(membershipGate(m, NOW), 'open')
+  const over = new Date('2027-03-05T12:00:01Z')
+  assert.equal(isMembershipActive(m, over), false)
+  assert.equal(membershipGate(m, over), 'never_paid')
+  assert.equal(isMembershipActive({ ...m, membership_removed_at: '2027-02-01T00:00:00Z' }, NOW), false)
+  const paid = { ...m, membership_expires_at: '2027-12-31T22:59:59.000Z' }
+  assert.equal(isOnTrial(paid, NOW), false)
+  assert.equal(membershipValidUntil(paid), '2027-12-31T22:59:59.000Z')
+})
+
+test('two trial reminders: a week before and the day before, once each', () => {
+  const m = trial('2027-03-20T12:00:00Z')
+  const at = (d: string, sent: number | null = null) => trialReminderStage({ ...m, trial_reminder_sent: sent }, new Date(d))
+  assert.equal(at('2027-03-12T09:00:00Z'), null)
+  assert.equal(at('2027-03-13T09:00:00Z'), 7)
+  assert.equal(at('2027-03-15T09:00:00Z', 7), null)
+  assert.equal(at('2027-03-19T09:00:00Z', 7), 1)
+  assert.equal(at('2027-03-19T09:00:00Z', 1), null)
+  assert.equal(at('2027-03-20T13:00:00Z'), null)
 })

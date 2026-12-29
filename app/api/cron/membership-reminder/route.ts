@@ -1,7 +1,7 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { NextRequest, NextResponse } from 'next/server'
-import { isFeeExempt } from '@/lib/membership'
+import { isFeeExempt, trialReminderStage } from '@/lib/membership'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM   = 'Alata Investment Club <noreply@alatainvestmentclub.com>'
@@ -14,13 +14,12 @@ function supabase() {
   )
 }
 
-function buildReminderEmail(name: string, expiresAt: string): string {
-  const formatted = new Date(expiresAt).toLocaleDateString('it-IT', {
-    timeZone: 'Europe/Rome',
-    day: '2-digit', month: 'long', year: 'numeric',
-  })
+const longDate = (iso: string) =>
+  new Date(iso).toLocaleDateString('en-GB', { timeZone: 'Europe/Rome', day: 'numeric', month: 'long', year: 'numeric' })
+
+function buildEmail(title: string, name: string, text: string, button: string): string {
   return `<!DOCTYPE html>
-<html lang="it">
+<html lang="en">
 <head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
 <body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,Helvetica,sans-serif;">
   <table width="100%" cellpadding="0" cellspacing="0" style="padding:40px 20px;">
@@ -33,17 +32,14 @@ function buildReminderEmail(name: string, expiresAt: string): string {
               Alata Investment Club
             </p>
             <h1 style="margin:0;font-size:20px;color:#ffffff;font-weight:700;letter-spacing:-0.3px;">
-              La tua membership sta per scadere
+              ${title}
             </h1>
           </td>
         </tr>
         <tr>
           <td style="padding:28px 32px;font-size:14px;color:#374151;line-height:1.7;">
-            <p style="margin:0 0 16px;">Ciao <strong>${name}</strong>,</p>
-            <p style="margin:0 0 16px;">
-              La tua membership Alata Investment Club scadrà il <strong>${formatted}</strong>.
-              Rinnova ora per continuare ad accedere a tutti i servizi e i benefici riservati ai membri.
-            </p>
+            <p style="margin:0 0 16px;">Hi <strong>${name}</strong>,</p>
+            <p style="margin:0 0 16px;">${text}</p>
           </td>
         </tr>
         <tr>
@@ -52,14 +48,14 @@ function buildReminderEmail(name: string, expiresAt: string): string {
                style="display:inline-block;background:#1a4a3a;color:#ffffff;
                       font-size:12px;font-weight:700;text-transform:uppercase;
                       letter-spacing:1.5px;padding:14px 32px;text-decoration:none;">
-              RINNOVA ORA →
+              ${button} →
             </a>
           </td>
         </tr>
         <tr>
           <td style="padding:16px 32px;background:#f9fafb;border-top:1px solid #e5e7eb;">
             <p style="margin:0;font-size:11px;color:#9ca3af;">
-              Notifica automatica · Alata Investment Club · alatainvestmentclub.com
+              Automatic notice · Alata Investment Club · alatainvestmentclub.com
             </p>
           </td>
         </tr>
@@ -123,8 +119,12 @@ export async function GET(req: NextRequest) {
       await resend.emails.send({
         from:    FROM,
         to:      m.email!,
-        subject: 'La tua membership Alata sta per scadere',
-        html:    buildReminderEmail(m.full_name ?? 'Membro', m.membership_expires_at!),
+        subject: 'Your Alata membership is about to expire',
+        html:    buildEmail(
+          'Your membership is about to expire', m.full_name ?? 'Member',
+          `Your Alata Investment Club membership expires on <strong>${longDate(m.membership_expires_at!)}</strong>. Renewals for next year open on 1 January.`,
+          'Your membership',
+        ),
       })
       await db.from('club_members')
         .update({ membership_reminder_sent_for: m.membership_expires_at })
@@ -136,5 +136,38 @@ export async function GET(req: NextRequest) {
     await new Promise(resolve => setTimeout(resolve, 600)) // stay under Resend's rate limit
   }
 
-  return NextResponse.json({ sent, due: due.length, inWindow: (members ?? []).length })
+  // Free month: one reminder a week before the end and one the day before.
+  // Before the trial SQL the column does not exist: the query errors and is skipped.
+  const { data: trials, error: trialError } = await db
+    .from('club_members')
+    .select('*')
+    .gt('trial_ends_at', new Date(now).toISOString())
+    .not('email', 'is', null)
+  if (trialError) console.error('membership-reminder trial query:', trialError.message)
+
+  let trialSent = 0
+  for (const m of trials ?? []) {
+    const stage = trialReminderStage(m, new Date(now))
+    if (!stage) continue
+    try {
+      const { error: sendError } = await resend.emails.send({
+        from:    FROM,
+        to:      m.email,
+        subject: stage === 1 ? 'Your free month ends tomorrow' : 'Your free month is about to end',
+        html:    buildEmail(
+          'Your free month is about to end', m.full_name ?? 'Member',
+          `Your free month ends on <strong>${longDate(m.trial_ends_at)}</strong>. Pay the annual fee to stay a member without interruption.`,
+          'Pay the fee',
+        ),
+      })
+      if (sendError) throw new Error(sendError.message)
+      await db.from('club_members').update({ trial_reminder_sent: stage }).eq('id', m.id)
+      trialSent++
+    } catch (err) {
+      console.error('membership-reminder trial send error:', m.email, err)
+    }
+    await new Promise(resolve => setTimeout(resolve, 600))
+  }
+
+  return NextResponse.json({ sent, due: due.length, inWindow: (members ?? []).length, trialSent })
 }

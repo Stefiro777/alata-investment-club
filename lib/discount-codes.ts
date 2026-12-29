@@ -30,7 +30,7 @@ type MemberState = 'guest' | 'non_member' | 'expired' | 'active'
  */
 async function getMemberState(authHeader: string | null): Promise<MemberState> {
   const service = createServiceClient()
-  const columns = 'role, membership_expires_at, membership_removed_at'
+  const columns = '*'
 
   if (authHeader?.startsWith('Bearer ')) {
     const { data: { user } } = await service.auth.getUser(authHeader.slice(7))

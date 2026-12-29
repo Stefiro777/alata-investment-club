@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Pill, Section, SectionHeading, SegmentedPills } from '@/app/components/member/ui'
 import { fieldCls, labelCls, errorCls } from '@/components/admin/crm/ui'
-import { LAB_SUBDIVISIONS } from '@/lib/invite'
+import { LAB_SUBDIVISIONS, type InviteTeam } from '@/lib/invite'
 import { roleLabel } from '@/lib/roles'
 import { inviteArchiveGroups, inviteClosedAt, inviteStatus, isPendingInvite } from '@/lib/invite-status'
 
@@ -19,13 +19,15 @@ export type InviteItem = {
   revoked_at?: string | null
 }
 
-type Team = 'lab' | 'events' | 'media' | 'member'
+type Team = InviteTeam
 
 const TEAM_OPTIONS: { value: Team; label: string }[] = [
   { value: 'lab', label: 'Lab' },
   { value: 'events', label: 'Events' },
   { value: 'media', label: 'Media' },
   { value: 'member', label: 'Member' },
+  { value: 'engineering', label: 'Engineering' },
+  { value: 'legal', label: 'Legal' },
 ]
 
 // Old invitations (accepted or cancelled) may still carry a team that is no longer offered.

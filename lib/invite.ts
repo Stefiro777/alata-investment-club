@@ -2,8 +2,8 @@
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-/** 'member' = a plain member with no team (used by the "member" track of Join Us). */
-export const INVITE_TEAMS = ['lab', 'events', 'media', 'member'] as const
+/** 'member', 'engineering', 'legal' = a plain member with no team (the "member" track of Join Us). */
+export const INVITE_TEAMS = ['lab', 'events', 'media', 'member', 'engineering', 'legal'] as const
 export type InviteTeam = (typeof INVITE_TEAMS)[number]
 
 /** Same values as club_members_lab_subdivision_check. */

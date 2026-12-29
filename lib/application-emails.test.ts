@@ -54,6 +54,6 @@ test('confirmation email: addressed to the applicant, says what was received and
   assert.doesNotMatch(master.html, /Academy/)
   const m = confirmationEmail(member, 'info@x.test')
   assert.match(m.subject, /We received your request/)
-  assert.match(m.html, /payment link for the annual membership fee/)
+  assert.match(m.html, /first month is free, then you pay the annual membership fee/)
   assert.doesNotMatch(m.html, /First choice/)
 })

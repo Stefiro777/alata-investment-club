@@ -3,7 +3,7 @@
 import { useRef, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { renderCardJpeg } from '@/lib/card-download'
-import { isFeeExempt, isMembershipActive, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
+import { isFeeExempt, isMembershipActive, isAlreadyPaid, membershipValidUntil, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
 
 interface MembershipCardProps {
   name: string
@@ -11,6 +11,7 @@ interface MembershipCardProps {
   memberId: string | null
   memberSince: string | null
   expiresAt: string | null
+  trialEndsAt?: string | null
   /** The member's profile photo; the card shows it when there is one and it loads. */
   photoUrl?: string | null
 }
@@ -27,7 +28,7 @@ function fmtDate(iso: string) {
   return `${get('day')} ${MONTHS_UP[get('month') - 1]} ${get('year')}`
 }
 
-export default function MembershipCard({ name, role, memberId, memberSince, expiresAt, photoUrl }: MembershipCardProps) {
+export default function MembershipCard({ name, role, memberId, memberSince, expiresAt, trialEndsAt, photoUrl }: MembershipCardProps) {
   const cardRef  = useRef<HTMLDivElement>(null)
   const [qrUrl,  setQrUrl]  = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
@@ -37,9 +38,10 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
   const showPhoto = !!photoUrl && photoFailed !== photoUrl
 
   const exempt    = isFeeExempt({ role })
-  const isExpired = !isMembershipActive({ role, membership_expires_at: expiresAt })
-  const isSoon    = !exempt && !isExpired && expiresAt
-    ? (new Date(expiresAt).getTime() - Date.now()) < 7 * 86400000
+  const validUntil = membershipValidUntil({ membership_expires_at: expiresAt, trial_ends_at: trialEndsAt })
+  const isExpired = !isMembershipActive({ role, membership_expires_at: expiresAt, trial_ends_at: trialEndsAt })
+  const isSoon    = !exempt && !isExpired && validUntil && !isAlreadyPaid(validUntil)
+    ? (new Date(validUntil).getTime() - Date.now()) < 7 * 86400000
     : false
 
   useEffect(() => {
@@ -167,7 +169,7 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
             <div style={{ textAlign: 'right' }}>
               <p style={{ margin: '0 0 5px', color: 'rgba(255,255,255,0.5)', fontSize: 7, letterSpacing: '0.4em', textTransform: 'uppercase' }}>VALID UNTIL</p>
               <p style={{ margin: 0, color: 'white', fontSize: 14, fontWeight: 300 }}>
-                {exempt ? FEE_EXEMPT_VALIDITY : expiresAt ? fmtDate(expiresAt) : '—'}
+                {exempt ? FEE_EXEMPT_VALIDITY : validUntil ? fmtDate(validUntil) : '—'}
               </p>
               {memberId && (
                 <p style={{ margin: '5px 0 0', color: 'rgba(255,255,255,0.4)', fontSize: 8, letterSpacing: '0.15em' }}>{memberId}</p>
@@ -189,7 +191,7 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
             background: 'rgba(0,0,0,0.6)',
             display: 'flex', alignItems: 'center', justifyContent: 'center',
           }}>
-            <p style={{ margin: 0, color: '#ef4444', fontSize: 18, fontWeight: 700, letterSpacing: '0.5em', textTransform: 'uppercase' }}>SCADUTA</p>
+            <p style={{ margin: 0, color: '#ef4444', fontSize: 18, fontWeight: 700, letterSpacing: '0.5em', textTransform: 'uppercase' }}>EXPIRED</p>
           </div>
         )}
       </div>
@@ -214,7 +216,7 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
             href="/dashboard/membership"
             className="bg-forest hover:bg-forest-deep text-white text-[10px] font-semibold uppercase tracking-widest px-4 py-2 transition-colors"
           >
-            Rinnova Membership
+            Renew membership
           </Link>
         )}
       </div>

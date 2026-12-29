@@ -36,6 +36,8 @@ const ROLE_GROUPS = [
   { key: 'career',   label: 'Career' },
   { key: 'alumni',   label: 'Alumni' },
   { key: 'member',   label: 'Members' },
+  { key: 'engineering', label: 'Engineering' },
+  { key: 'legal',    label: 'Legal' },
 ]
 
 function roleGroupLabel(role: string): string {

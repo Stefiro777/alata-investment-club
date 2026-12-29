@@ -20,13 +20,13 @@ export async function getSessionPriceCents(supabase: SupabaseClient): Promise<nu
 export async function getMemberFromAuthHeader(
   supabase: SupabaseClient,
   authHeader: string | null,
-): Promise<(MembershipFields & { id: string }) | null> {
+): Promise<(MembershipFields & { id: string; email: string }) | null> {
   if (!authHeader?.startsWith('Bearer ')) return null
   const { data: { user } } = await supabase.auth.getUser(authHeader.slice(7))
   if (!user?.email) return null
   const { data: member } = await supabase
     .from('club_members')
-    .select('id, role, membership_expires_at, membership_removed_at')
+    .select('*')
     .eq('email', user.email)
     .maybeSingle()
   return member ?? null

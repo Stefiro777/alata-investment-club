@@ -9,6 +9,7 @@ import EventRegistrationModal from './EventRegistrationModal'
 import EventWaitlistModal from './EventWaitlistModal'
 import { useEventAvailability } from './useEventAvailability'
 import { useMemberAccess } from './useMemberAccess'
+import { audienceAllows, audienceBadge } from '@/lib/event-audience'
 import { useCart } from '@/app/components/CartContext'
 import { isEventFull } from '@/lib/event-capacity'
 
@@ -125,12 +126,13 @@ function UpcomingEventRow({
     setTimeout(() => setAdded(false), 2000)
   }
 
-  const membersBadge = event.members_only ? <span className={PILL_TINT}>Members only</span> : null
+  const reserved = audienceBadge(event)
+  const membersBadge = event.members_only || reserved ? <span className={PILL_TINT}>{reserved ?? 'Members only'}</span> : null
 
   let action: React.ReactNode
   if (event.status === 'open' && membersLocked) {
     action = authenticated ? (
-      <span className={PILL_TINT}>Members only</span>
+      <span className={PILL_TINT}>{reserved ?? 'Members only'}</span>
     ) : (
       <Link href="/login" className={`${PILL_TINT} pointer-events-auto transition-colors hover:bg-forest/20`}>
         Login to register
@@ -285,17 +287,17 @@ export default function UpcomingEvents() {
   )
 
   const membersLocked = useCallback(
-    (ev: UpcomingEvent) => !!ev.members_only && !access.active,
-    [access.active],
+    (ev: UpcomingEvent) => (!!ev.members_only && !access.active) || !audienceAllows(ev, access),
+    [access],
   )
 
   const openModal = useCallback(
     (ev: UpcomingEvent) => {
-      if (ev.members_only && !access.active) return // members-only: the server enforces this too
+      if (membersLocked(ev)) return // reserved: the server enforces this too
       if (isSoldOut(ev)) setWaitlistEvent(ev)
       else setModalEvent(ev)
     },
-    [isSoldOut, access.active],
+    [isSoldOut, membersLocked],
   )
 
   useEffect(() => {

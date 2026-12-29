@@ -9,6 +9,8 @@
 
 export const ROLES = [
   { value: 'member', label: 'Member' },
+  { value: 'engineering', label: 'Engineering' },
+  { value: 'legal', label: 'Legal' },
   { value: 'lab', label: 'Lab' },
   { value: 'media', label: 'Media' },
   { value: 'career', label: 'Career' },
@@ -19,6 +21,14 @@ export const ROLES = [
 ] as const
 
 export type Role = (typeof ROLES)[number]['value']
+
+/**
+ * Plain members of the club. 'member' is Finance; Engineering and Legal are the
+ * same kind of member: no privileged access and no team.
+ */
+export const GENERAL_ROLES: readonly string[] = ['member', 'engineering', 'legal']
+
+export const isGeneralMember = (role: string | null | undefined) => !!role && GENERAL_ROLES.includes(role)
 
 /** Operative roles: the people who work on Lab, Media and Events. */
 export const ANALYST_ROLES: readonly string[] = ['lab', 'media', 'events']
@@ -41,9 +51,14 @@ export function roleForTeams(teams: readonly string[] | null | undefined): Role 
   return TEAM_ROLE_PRIORITY.find(t => teams?.includes(t)) ?? 'member'
 }
 
-/** The role for an invitation to a team ('member' = no team). */
+/** The role for an invitation: its team, or the plain-member role it names. */
 export function roleForInviteTeam(team: string | null | undefined): Role {
-  return (TEAM_ROLE_PRIORITY as readonly string[]).includes(team ?? '') ? (team as Role) : 'member'
+  return isOperativeRole(team) || isGeneralMember(team) ? (team as Role) : 'member'
+}
+
+/** The teams an invitation gives: none for plain members, nor for 'alumni' (only a role now). */
+export function teamsForInvite(team: string | null | undefined): string[] {
+  return team && isOperativeRole(team) && team !== 'alumni' ? [team] : []
 }
 
 /**
@@ -53,7 +68,7 @@ export function roleForInviteTeam(team: string | null | undefined): Role {
  */
 export function isAnalyst(role: string | null | undefined, teams?: readonly string[] | null): boolean {
   if (role && ANALYST_ROLES.includes(role)) return true
-  return role === 'member' && !!teams?.some(t => ANALYST_ROLES.includes(t))
+  return isGeneralMember(role) && !!teams?.some(t => ANALYST_ROLES.includes(t))
 }
 
 /** Postgres error of club_members_role_check: the DB does not know the new roles yet. */

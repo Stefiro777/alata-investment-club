@@ -18,6 +18,7 @@ export const orgInfo = {
   foundedYear: null as number | null,
   email: 'info@alatainvestmentclub.com',
   website: 'alatainvestmentclub.com',
+  pec: 'alatainvestmentclub@pec.poste.it',
   social: {
     linkedin: 'https://www.linkedin.com/company/alatainvestmentclub/',
     instagram: 'https://www.instagram.com/alata.club',

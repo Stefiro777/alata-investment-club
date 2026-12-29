@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@supabase/supabase-js'
+import { audienceProblem, isAudienceRestricted } from '@/lib/event-audience'
+import { getMemberAccess } from '@/lib/members-only'
 
 // POST /api/event-waitlist — public sign-up for a sold-out event.
 //
@@ -67,7 +69,29 @@ export async function POST(req: NextRequest) {
   }
   if (telefono.length > 40) return NextResponse.json({ error: 'Phone number is too long.' }, { status: 400 })
 
-  const { error } = await anon().from('event_waitlist').insert({
+  // Events reserved to a group: the database refuses the public insert, so the
+  // member is checked here and written with the service role.
+  const service = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, {
+    auth: { persistSession: false },
+  })
+  const { data: event, error: eventErr } = await service.from('upcoming_events').select('*').eq('id', eventId).maybeSingle()
+  if (eventErr || !event) return NextResponse.json({ error: 'Invalid event' }, { status: 400 })
+  let db = anon()
+  if (isAudienceRestricted(event)) {
+    const viewer = await getMemberAccess()
+    const problem = audienceProblem(event, viewer, [email])
+    if (problem) return NextResponse.json(problem, { status: viewer.authenticated ? 403 : 401 })
+    const { data: soldOut } = await service.rpc('event_is_sold_out', { p_event_id: eventId })
+    if (!soldOut) {
+      return NextResponse.json(
+        { error: 'This event has seats available again — please register instead.', code: 'not_sold_out' },
+        { status: 409 },
+      )
+    }
+    db = service
+  }
+
+  const { error } = await db.from('event_waitlist').insert({
     event_id: eventId,
     nome,
     cognome,

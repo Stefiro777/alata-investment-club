@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { requirePrivilegedAccess, PRIVILEGED_ROLES } from '@/lib/auth'
 import { createClient, createServiceClient } from '@/lib/supabase-server'
-import { computeMembershipExpiry, loadRenewalRule } from '@/lib/membership'
+import { computeMembershipExpiry } from '@/lib/membership'
 
 const SUPERADMIN_EMAIL = 'finullistefano@gmail.com'
 
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
 
   // restore
   if (!target.membership_removed_at) return NextResponse.json({ error: 'Not removed' }, { status: 409 })
-  const expiry = computeMembershipExpiry(new Date(), await loadRenewalRule(service))
+  const expiry = computeMembershipExpiry()
   const { data, error } = await service
     .from('club_members')
     .update({

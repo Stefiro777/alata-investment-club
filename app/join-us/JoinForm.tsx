@@ -37,7 +37,7 @@ export default function JoinForm() {
       <div role="status" className="py-4">
         <p className="rd-display text-[clamp(36px,4vw,52px)] text-club">Request received.</p>
         <p className="mt-3 max-w-[460px] text-[15px] leading-[1.7] text-earth-700">
-          Thank you. We read every request; if it is a good fit, you receive the payment link for the annual fee and your membership card.
+          Thank you. We read every request; if it is a good fit, you receive an invitation: your first month is free, then you pay the annual fee.
         </p>
       </div>
     )

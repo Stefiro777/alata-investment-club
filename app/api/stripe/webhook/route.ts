@@ -4,7 +4,7 @@ import { Resend } from 'resend'
 import Stripe from 'stripe'
 import { getStripeBreakdown, recordStripeRevenue } from '@/lib/stripe-finance'
 import { PAYMENT_TX_COLUMNS, recordRefund, type PaymentTransaction } from '@/lib/refunds'
-import { computeMembershipExpiry, loadRenewalRule } from '@/lib/membership'
+import { expiryAfterPayment } from '@/lib/membership'
 import { releaseSessionReservations } from '@/lib/event-seats'
 import { signedCvUrl } from '@/lib/job-applications'
 import { decrementMerchStock } from '@/lib/merch-stock'
@@ -489,9 +489,9 @@ export async function POST(req: NextRequest) {
       const email    = session.metadata.email ?? ''
       const name     = session.metadata.name ?? ''
 
-      // Fees expire on 31/12 (Europe/Rome); paying from the cutoff (default 1 Oct)
-      // covers the following year too — see lib/membership.ts.
-      const expiresAt = computeMembershipExpiry(new Date(), await loadRenewalRule(supabaseAdmin))
+      // Fees expire on 31/12 (Europe/Rome) of the year they are paid — see lib/membership.ts.
+      const { data: current } = await supabaseAdmin.from('club_members').select('membership_expires_at').eq('id', memberId).maybeSingle()
+      const expiresAt = expiryAfterPayment(current?.membership_expires_at)
 
       await supabaseAdmin
         .from('club_members')
@@ -530,14 +530,14 @@ export async function POST(req: NextRequest) {
     if (paymentIntent.metadata?.type === 'membership') {
       const userEmail  = paymentIntent.metadata.user_email ?? ''
       const memberName = paymentIntent.metadata.name ?? userEmail
-      const expiresAt  = computeMembershipExpiry(new Date(), await loadRenewalRule(supabaseAdmin))
 
       // Fetch member_id for the email
       const { data: memberRow } = await supabaseAdmin
         .from('club_members')
-        .select('member_id')
+        .select('member_id, membership_expires_at')
         .eq('email', userEmail)
         .maybeSingle()
+      const expiresAt = expiryAfterPayment(memberRow?.membership_expires_at)
 
       await supabaseAdmin
         .from('club_members')

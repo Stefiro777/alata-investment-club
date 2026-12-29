@@ -117,7 +117,7 @@ export function confirmationEmail(r: ApplicationRecord, contactEmail: string): {
     ? p(`We read every application. ${path[0] === 'Academy'
         ? 'The next step for the Lab is the Alata Academy, then an interview.'
         : 'The next step is an interview.'} We will write to you at this address: there is no need to send anything else.`)
-    : p('We read every request and we want the right people in the room. If it is a good fit, we will send you by email the payment link for the annual membership fee, and then your digital membership card.')
+    : p('We read every request and we want the right people in the room. If it is a good fit, we will send you by email an invitation to create your account. Your first month is free, then you pay the annual membership fee.')
 
   const body = `${p(`Hi ${first},`)}
 ${p(kind === 'analyst' ? 'Thank you for applying to join the Alata Investment Club as an Analyst. We have received your application.' : 'Thank you for your interest in the Alata Investment Club. We have received your request to become a Member.')}
@@ -143,7 +143,7 @@ ${p('The Alata Investment Club team')}`
     '',
     kind === 'analyst'
       ? `What happens next: ${path[0] === 'Academy' ? 'the Alata Academy, then an interview.' : 'an interview.'} We will write to you at this address.`
-      : 'What happens next: if it is a good fit, we will send you the payment link for the annual membership fee, and then your digital membership card.',
+      : 'What happens next: if it is a good fit, we will send you an invitation to create your account. Your first month is free, then you pay the annual membership fee.',
     '',
     `Questions? Reply to this message or write to ${contactEmail}.`,
     'The Alata Investment Club team',

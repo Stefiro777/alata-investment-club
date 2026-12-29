@@ -1,9 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-
 // Membership year rule: every annual fee expires on 31 December (Europe/Rome,
-// 23:59:59). Someone who pays from the cutoff date (default 1 October) of year N
-// is covered until 31/12 of year N+1; before the cutoff, until 31/12 of year N.
-// The cutoff lives in membership_settings (renewal_cutoff_month/day).
+// 23:59:59) of the year it is paid, whatever the month. A payment never shortens
+// a later date already on the row.
+//
+// Free month: a new member (trial_eligible, set when they accept their invitation)
+// gets one from their first visit to the dashboard. It never goes past 31/12.
 
 export const MEMBERSHIP_TIMEZONE = 'Europe/Rome'
 
@@ -14,11 +14,13 @@ export const MEMBERSHIP_GRACE_DAYS = 15
 // The only place that decides it: gate, card, verification, checkout, reminders
 // and member benefits all go through these functions.
 
-/** The club_members columns the rules below read. Always select all three. */
+/** The club_members columns the rules below read: select * so none is left out. */
 export type MembershipFields = {
   role: string | null
   membership_expires_at: string | null
   membership_removed_at?: string | null
+  trial_eligible?: boolean | null
+  trial_ends_at?: string | null
 }
 
 /**
@@ -36,12 +38,26 @@ export const FEE_EXEMPT_ERROR = 'Board of Directors members do not pay the membe
 /** Shown instead of an expiry date to exempt members. */
 export const FEE_EXEMPT_VALIDITY = 'While on the Board'
 
-/** Active = exempt from the fee, or not removed and not expired. */
+const after = (iso: string | null | undefined, now: Date) => !!iso && new Date(iso) > now
+
+/** In the free month, without having paid yet. */
+export function isOnTrial(member: MembershipFields | null | undefined, now: Date = new Date()): boolean {
+  if (!member || isFeeExempt(member) || member.membership_removed_at) return false
+  return after(member.trial_ends_at, now) && !after(member.membership_expires_at, now)
+}
+
+/** The date the member is covered until: the fee or the free month, whichever ends later. */
+export function membershipValidUntil(member: Pick<MembershipFields, 'membership_expires_at' | 'trial_ends_at'>): string | null {
+  const dates = [member.membership_expires_at, member.trial_ends_at].filter((d): d is string => !!d)
+  return dates.sort((a, b) => new Date(b).getTime() - new Date(a).getTime())[0] ?? null
+}
+
+/** Active = exempt from the fee, or not removed and paid or in the free month. */
 export function isMembershipActive(member: MembershipFields | null | undefined, now: Date = new Date()): boolean {
   if (!member) return false
   if (isFeeExempt(member)) return true
   if (member.membership_removed_at) return false
-  return !!member.membership_expires_at && new Date(member.membership_expires_at) > now
+  return after(member.membership_expires_at, now) || after(member.trial_ends_at, now)
 }
 
 /** What the dashboard does with a member outside its home and the membership page. */
@@ -50,14 +66,12 @@ export type MembershipGate = 'open' | 'removed' | 'never_paid' | 'expired'
 export function membershipGate(member: MembershipFields, now: Date = new Date()): MembershipGate {
   if (isFeeExempt(member)) return 'open'
   if (member.membership_removed_at) return 'removed'
+  if (after(member.trial_ends_at, now)) return 'open'
+  // No grace after the free month: whoever never paid is sent to the payment page.
   if (!member.membership_expires_at) return 'never_paid'
   const graceEndsAt = new Date(member.membership_expires_at).getTime() + MEMBERSHIP_GRACE_DAYS * 86_400_000
   return graceEndsAt < now.getTime() ? 'expired' : 'open'
 }
-
-export type RenewalRule = { cutoffMonth: number; cutoffDay: number }
-
-export const DEFAULT_RENEWAL_RULE: RenewalRule = { cutoffMonth: 10, cutoffDay: 1 }
 
 type ZonedParts = { year: number; month: number; day: number; hour: number; minute: number; second: number }
 
@@ -89,29 +103,53 @@ function romeWallClockToUtc(year: number, month: number, day: number, hour: numb
 }
 
 /** Expiry (31/12 23:59:59 Europe/Rome) for a fee paid at `paidAt`. */
-export function computeMembershipExpiry(paidAt: Date = new Date(), rule: RenewalRule = DEFAULT_RENEWAL_RULE): Date {
-  const { year, month, day } = zonedParts(paidAt.getTime())
-  const afterCutoff = month > rule.cutoffMonth || (month === rule.cutoffMonth && day >= rule.cutoffDay)
-  return romeWallClockToUtc(afterCutoff ? year + 1 : year, 12, 31, 23, 59, 59)
+export function computeMembershipExpiry(paidAt: Date = new Date()): Date {
+  return romeWallClockToUtc(zonedParts(paidAt.getTime()).year, 12, 31, 23, 59, 59)
 }
 
-export function renewalRuleFromSettings(
-  s: { renewal_cutoff_month?: number | null; renewal_cutoff_day?: number | null } | null | undefined,
-): RenewalRule {
-  const month = s?.renewal_cutoff_month
-  const day = s?.renewal_cutoff_day
-  if (!Number.isInteger(month) || !Number.isInteger(day) || month! < 1 || month! > 12 || day! < 1 || day! > 31) {
-    return DEFAULT_RENEWAL_RULE
-  }
-  return { cutoffMonth: month!, cutoffDay: day! }
+/** What to store after a payment: never earlier than the date already there. */
+export function expiryAfterPayment(current: string | null | undefined, paidAt: Date = new Date()): Date {
+  const next = computeMembershipExpiry(paidAt)
+  return current && new Date(current) > next ? new Date(current) : next
 }
 
-/** Reads the renewal rule from membership_settings (defaults when missing). */
-export async function loadRenewalRule(supabase: SupabaseClient): Promise<RenewalRule> {
-  const { data } = await supabase
-    .from('membership_settings')
-    .select('renewal_cutoff_month, renewal_cutoff_day')
-    .limit(1)
-    .maybeSingle()
-  return renewalRuleFromSettings(data)
+/** A payment now would add nothing: the year is already paid. */
+export function isAlreadyPaid(current: string | null | undefined, now: Date = new Date()): boolean {
+  return !!current && new Date(current) >= computeMembershipExpiry(now)
+}
+
+export const ALREADY_PAID_ERROR = 'Your membership is already paid for this year. Renewals for next year open on 1 January.'
+
+// ── Free month ───────────────────────────────────────────────────────────────
+
+/** End of a free month starting at `start`: same day next month (Rome), never past 31/12. */
+export function trialEnd(start: Date): Date {
+  const p = zonedParts(start.getTime())
+  if (p.month === 12) return computeMembershipExpiry(start)
+  const day = Math.min(p.day, new Date(Date.UTC(p.year, p.month + 1, 0)).getUTCDate())
+  return romeWallClockToUtc(p.year, p.month + 1, day, p.hour, p.minute, p.second)
+}
+
+/** The free month starts once: eligible, never started, not paid, not exempt, not removed. */
+export function needsTrialStart(member: MembershipFields, now: Date = new Date()): boolean {
+  return !!member.trial_eligible && !member.trial_ends_at && !isFeeExempt(member)
+    && !member.membership_removed_at && !after(member.membership_expires_at, now)
+}
+
+/** Calendar days in Rome between two instants. */
+function romeDaysBetween(from: Date, to: Date): number {
+  const day = (d: Date) => { const p = zonedParts(d.getTime()); return Date.UTC(p.year, p.month - 1, p.day) }
+  return Math.round((day(to) - day(from)) / 86_400_000)
+}
+
+/** Which trial reminder is due today: 7 (a week before) or 1 (the day before); each once. */
+export function trialReminderStage(
+  member: MembershipFields & { trial_reminder_sent?: number | null },
+  now: Date = new Date(),
+): 7 | 1 | null {
+  if (!isOnTrial(member, now)) return null
+  const days = romeDaysBetween(now, new Date(member.trial_ends_at!))
+  const stage = days <= 1 ? 1 : days <= 7 ? 7 : null
+  if (stage === null) return null
+  return member.trial_reminder_sent != null && member.trial_reminder_sent <= stage ? null : stage
 }
