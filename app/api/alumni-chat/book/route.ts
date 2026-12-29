@@ -3,7 +3,7 @@ import { Resend } from 'resend'
 import { courseOf, getChatMember, getOpenSlots, getProfile } from '@/lib/alumni-chat-server'
 import { createServiceClient } from '@/lib/supabase-server'
 import { isMembershipActive } from '@/lib/membership'
-import { BOOKING_ERRORS, CONTEXT_MAX, DOCUMENTS_BUCKET, MAX_FILES, fileError, isBookable, isOwnDocumentPath } from '@/lib/alumni-chat'
+import { BOOKING_ERRORS, CONTEXT_MAX, DOCUMENTS_BUCKET, MAX_FILES, bookingWindow, fileError, isBookable, isOwnDocumentPath } from '@/lib/alumni-chat'
 import { alumniBookingEmail } from '@/lib/alumni-chat-email'
 import { roleLabel } from '@/lib/roles'
 
@@ -37,6 +37,8 @@ export async function POST(req: NextRequest) {
   const me = await getChatMember()
   if (!me) return refuse('Log in to book a call.', 401)
   if (!isMembershipActive(me)) return refuse('Alumni Chat is for active members.', 403)
+
+  if (!bookingWindow().open) return refuse(BOOKING_ERRORS.closed, 409)
 
   const body = await req.json().catch(() => null)
   const context = typeof body?.context === 'string' ? body.context.trim() : ''

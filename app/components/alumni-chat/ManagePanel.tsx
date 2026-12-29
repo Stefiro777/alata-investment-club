@@ -13,7 +13,7 @@ type Data = {
 }
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`)
+const TIMES = Array.from({ length: 24 }, (_, i) => `${String(i).padStart(2, '0')}:00`)
 
 /** One alumnus' link, availability and calls: their own page, and the Board's view of them. */
 export default function ManagePanel({ alumnus }: { alumnus?: string }) {
@@ -77,7 +77,7 @@ export default function ManagePanel({ alumnus }: { alumnus?: string }) {
       </form>
 
       <section className="mt-10">
-        <SectionHeading flush title="Availability" meta="Italian time" />
+        <SectionHeading flush title="Availability" meta="One-hour slots · Italian time" />
         <ul className="border-t border-night/20">
           {data.availability.length === 0 && <li className="py-4 text-[13px] text-earth-600">No times yet.</li>}
           {data.availability.map(a => (

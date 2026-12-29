@@ -1,14 +1,16 @@
-// Alumni Chat: members book a 30-minute call with an alumnus. The rules live here;
-// the monthly cap, the 48 hours and the one-booking-per-slot rule are enforced
-// again by the database (book_alumni_chat), which is what two requests at once meet.
+// Alumni Chat: members book a one-hour call with an alumnus. Bookings open on the
+// 1st of each month at 00:00 and close 48 hours later (Europe/Rome), for calls in
+// that same month, one per member. The window, the cap, the 48 hours of notice and
+// one booking per slot are enforced again by the database (book_alumni_chat),
+// which is what two requests at once meet.
 
 import { romeWallClockToUtc } from './membership.ts'
 
-export const CALL_MINUTES = 30
+export const CALL_MINUTES = 60
 export const NOTICE_HOURS = 48
-export const MONTHLY_LIMIT = 2
-/** How far ahead members can book. */
-export const HORIZON_DAYS = 60
+export const MONTHLY_LIMIT = 1
+/** Days of the month, from the 1st at 00:00, on which members can book. */
+export const WINDOW_DAYS = 2
 export const CONTEXT_MAX = 2000
 
 export const MAX_FILES = 3
@@ -48,37 +50,57 @@ export function formatCall(startsAt: string): string {
   }).format(new Date(startsAt))
 }
 
-/** Free 30-minute starts: at least 48 hours away, within the horizon, not taken. */
+/** "2027-01" in Rome time. */
+export function romeMonth(at: Date | string): string {
+  return romeDay.format(new Date(at)).slice(0, 7)
+}
+
+/** Whether bookings are open, when they close and when they next open. */
+export function bookingWindow(now: Date = new Date()): { open: boolean; closesAt: string | null; opensAt: string } {
+  const [year, month, day] = romeDay.format(now).split('-').map(Number)
+  const open = day <= WINDOW_DAYS
+  return {
+    open,
+    closesAt: open ? romeWallClockToUtc(year, month, 1 + WINDOW_DAYS, 0, 0, 0).toISOString() : null,
+    opensAt: romeWallClockToUtc(month === 12 ? year + 1 : year, month === 12 ? 1 : month + 1, 1, 0, 0, 0).toISOString(),
+  }
+}
+
+const romeHour = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Rome', hour: '2-digit', hourCycle: 'h23' })
+
+/** Free one-hour starts of the current month, at least 48 hours away. */
 export function openSlots(rows: AvailabilityRow[], taken: string[], now: Date = new Date()): Slot[] {
   const from = now.getTime() + NOTICE_HOURS * 3_600_000
-  const to = now.getTime() + HORIZON_DAYS * 86_400_000
+  const [year, month] = romeDay.format(now).split('-').map(Number)
+  const length = new Date(Date.UTC(year, month, 0)).getUTCDate()
   const busy = new Set(taken.map(t => new Date(t).getTime()))
   const found = new Map<number, Slot>()
-  const today = new Date(`${romeDay.format(now)}T00:00:00Z`)
-  for (let i = 0; i <= HORIZON_DAYS; i++) {
-    const day = new Date(today.getTime() + i * 86_400_000)
+  for (let d = 1; d <= length; d++) {
+    const day = new Date(Date.UTC(year, month - 1, d))
     const date = day.toISOString().slice(0, 10)
     for (const row of rows) {
       if (row.type === 'weekly' ? row.day_of_week !== day.getUTCDay() : row.date !== date) continue
       for (let m = minutes(row.start_time); m + CALL_MINUTES <= minutes(row.end_time); m += CALL_MINUTES) {
-        const at = romeWallClockToUtc(day.getUTCFullYear(), day.getUTCMonth() + 1, day.getUTCDate(), Math.floor(m / 60), m % 60, 0)
+        const at = romeWallClockToUtc(year, month, d, Math.floor(m / 60), 0, 0)
         const ms = at.getTime()
-        if (ms < from || ms > to || busy.has(ms)) continue
-        found.set(ms, { startsAt: at.toISOString(), date, time: `${pad(Math.floor(m / 60))}:${pad(m % 60)}` })
+        // The hour skipped by summer time does not exist: offer nothing for it.
+        if (Number(romeHour.format(at)) !== Math.floor(m / 60)) continue
+        if (ms < from || busy.has(ms)) continue
+        found.set(ms, { startsAt: at.toISOString(), date, time: `${pad(Math.floor(m / 60))}:00` })
       }
     }
   }
   return [...found.entries()].sort((a, b) => a[0] - b[0]).map(e => e[1])
 }
 
-/** A new availability window from the browser. Times start on the hour or half hour. */
+/** A new availability window from the browser. Whole hours, so one-hour slots never overlap. */
 export function parseAvailability(body: unknown, now: Date = new Date()): AvailabilityRow | { error: string } {
   const b = (body ?? {}) as Record<string, unknown>
-  const time = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):(00|30)$/.test(v) ? v : null)
+  const time = (v: unknown) => (typeof v === 'string' && /^([01]\d|2[0-3]):00$/.test(v) ? v : null)
   const start = time(b.start_time)
   const end = time(b.end_time)
-  if (!start || !end) return { error: 'Times must be on the hour or half hour.' }
-  if (minutes(end) - minutes(start) < CALL_MINUTES) return { error: 'The end must be at least 30 minutes after the start.' }
+  if (!start || !end) return { error: 'Times must be on the hour.' }
+  if (minutes(end) - minutes(start) < CALL_MINUTES) return { error: 'The end must be at least one hour after the start.' }
   if (b.type === 'weekly') {
     const day = Number(b.day_of_week)
     if (!Number.isInteger(day) || day < 0 || day > 6) return { error: 'Pick a day of the week.' }
@@ -135,7 +157,9 @@ export function isOwnDocumentPath(path: unknown, memberId: string): path is stri
 
 /** What the database function answers when it refuses a booking. */
 export const BOOKING_ERRORS: Record<string, string> = {
+  closed: 'Bookings are closed. They open on the 1st of the month for 48 hours.',
+  wrong_month: 'Only calls in the current month can be booked.',
   slot_taken: 'Someone has just booked that time. Pick another one.',
-  monthly_limit: `You can book ${MONTHLY_LIMIT} calls a month.`,
+  monthly_limit: `You can book ${MONTHLY_LIMIT} call a month.`,
   too_soon: `Calls must be booked at least ${NOTICE_HOURS} hours ahead.`,
 }

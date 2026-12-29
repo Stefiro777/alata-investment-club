@@ -38,7 +38,7 @@ export function alumniBookingEmail(b: BookingMail): { subject: string; html: str
     subject: `Alumni Chat: ${b.member.name}, ${formatCall(b.startsAt)}`,
     html: `<!DOCTYPE html><html lang="en"><body style="margin:0;padding:24px;background:#f5f1e8;font-family:Arial,sans-serif;color:#1a1a1a;">
 <div style="max-width:600px;margin:0 auto;background:#ffffff;padding:28px 32px;border:1px solid #e5e1d6;">
-<p style="margin:0 0 14px;font-size:14px;">Dear ${esc(b.alumnusName)}, a member has booked a 30-minute call with you.</p>
+<p style="margin:0 0 14px;font-size:14px;">Dear ${esc(b.alumnusName)}, a member has booked a one-hour call with you.</p>
 <table width="100%" cellpadding="0" cellspacing="0">${table}</table>
 ${b.documents.length ? '<p style="margin:14px 0 0;font-size:12px;color:#666;">Sign in to the member area to open the documents.</p>' : ''}
 <p style="margin:18px 0 0;font-size:11px;color:#888;">Alata Investment Club &bull; alatainvestmentclub.com</p>

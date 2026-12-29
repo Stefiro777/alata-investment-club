@@ -11,7 +11,7 @@ type Alumnus = {
   company: string | null; position: string | null; bookable: boolean
 }
 type Booking = { id: string; startsAt: string; link: string; alumnus: string }
-type Data = { alumni: Alumnus[]; bookings: Booking[] }
+type Data = { alumni: Alumnus[]; bookings: Booking[]; window: { open: boolean; closesAt: string | null; opensAt: string }; bookedThisMonth: boolean }
 
 /** Each file goes straight to storage with a one-time URL from the server. */
 async function upload(files: File[]) {
@@ -64,7 +64,7 @@ export default function AlumniChatPage() {
   function choose(a: Alumnus) {
     setSelected(a)
     setMessage(null)
-    if (a.bookable) loadSlots(a.id)
+    if (a.bookable && data?.window.open && !data.bookedThisMonth) loadSlots(a.id)
   }
 
   async function book(e: React.FormEvent) {
@@ -97,10 +97,15 @@ export default function AlumniChatPage() {
 
   return (
     <>
-      <PageTitle title={<>Alumni <em>Chat</em></>} sub={`Thirty minutes with someone who has been where you want to go. Free, up to ${MONTHLY_LIMIT} calls a month, booked at least ${NOTICE_HOURS} hours ahead.`} />
+      <PageTitle title={<>Alumni <em>Chat</em></>} sub={`One hour with someone who has been where you want to go. Free, ${MONTHLY_LIMIT} call a month: booking opens on the 1st for 48 hours, for that month, at least ${NOTICE_HOURS} hours ahead.`} />
       {error && <p role="alert" className="mt-9 text-[14px]">{error}</p>}
       {!data ? (!error && <p className="mt-9 text-[13px] text-earth-600">Loading…</p>) : (
         <>
+          <p role="status" className="mt-8 border-y border-night/20 py-3 text-[14px]">
+            {data.bookedThisMonth ? `You have booked your call for this month. Booking opens again on ${formatCall(data.window.opensAt)} (Italian time).`
+              : data.window.open ? `Booking is open until ${formatCall(data.window.closesAt!)} (Italian time).`
+              : `Booking is closed. It opens again on ${formatCall(data.window.opensAt)} (Italian time).`}
+          </p>
           {data.bookings.length > 0 && (
             <section className="mt-10">
               <SectionHeading flush title="Your calls" meta={data.bookings.length} />
@@ -142,15 +147,15 @@ export default function AlumniChatPage() {
 
           {selected && (
             <section className="mt-10">
-              <SectionHeading title={selected.name} meta={selected.bookable ? '30 minutes' : 'Not bookable yet'} />
+              <SectionHeading title={selected.name} meta={selected.bookable ? 'One hour' : 'Not bookable yet'} />
               <div className="border-t border-night/20 pt-4 text-[13px] text-earth-600">
                 {[selected.position, selected.company, selected.course].filter(Boolean).join(' · ')}
                 {selected.linkedin && <a href={selected.linkedin} target="_blank" rel="noopener noreferrer" className="ml-3 text-club underline underline-offset-4">LinkedIn</a>}
               </div>
-              {selected.bookable && (slots === null ? <p className="mt-4 text-[13px] text-earth-600">Loading times…</p>
-                : slots.length === 0 ? <p className="mt-4 text-[13px] text-earth-600">No free times in the next weeks.</p>
+              {selected.bookable && data.window.open && !data.bookedThisMonth && (slots === null ? <p className="mt-4 text-[13px] text-earth-600">Loading times…</p>
+                : slots.length === 0 ? <p className="mt-4 text-[13px] text-earth-600">No free times left this month.</p>
                 : <BookingCalendar key={selected.id} slots={slots} value={slot} onChange={setSlot} />)}
-              {slot && (
+              {slot && data.window.open && !data.bookedThisMonth && (
                 <form onSubmit={book} className="mt-6 max-w-[560px] space-y-5">
                   <p className="text-[14px]">{formatCall(slot.startsAt)} (Italian time)</p>
                   <label className="block">

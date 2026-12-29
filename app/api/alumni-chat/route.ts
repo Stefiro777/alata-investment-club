@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createServiceClient } from '@/lib/supabase-server'
 import { getChatMember, courseOf } from '@/lib/alumni-chat-server'
 import { isMembershipActive } from '@/lib/membership'
-import { isBookable } from '@/lib/alumni-chat'
+import { bookingWindow, isBookable, romeMonth } from '@/lib/alumni-chat'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,8 +36,11 @@ export async function GET() {
     }]
   }).sort((a, b) => a.name.localeCompare(b.name))
 
+  const month = romeMonth(new Date())
   return NextResponse.json({
     alumni,
+    window: bookingWindow(),
+    bookedThisMonth: bookings.data.some(b => romeMonth(b.starts_at) === month),
     bookings: bookings.data.map(b => ({ id: b.id, startsAt: b.starts_at, link: b.meeting_link, alumnus: byId.get(b.alumnus_id)?.full_name ?? 'Alumnus' })),
   })
 }
