@@ -11,6 +11,7 @@ import { StatusPill } from '@/app/components/site/ui'
 import { eventKind, fmtEur, priceLine, shortDate, timeRange } from '@/lib/event-display'
 import { RegistrationForm, WaitlistForm } from './RegisterForms'
 import { yearsLabel } from '@/lib/event-years'
+import { audienceAllows, audienceBadge, audienceError } from '@/lib/event-audience'
 
 type GalleryImage = { id: string; url: string; display_order: number }
 type EventWithSpeaker = UpcomingEvent & { speaker_name?: string | null; speaker_role?: string | null }
@@ -45,7 +46,9 @@ export default function EventDetailClient({
 
   const d = new Date(event.date + 'T00:00:00')
   const kind = eventKind(event.title)
-  const membersLocked = !!event.members_only && !access.active
+  const audienceLocked = !audienceAllows(event, access)
+  const membersLocked = (!!event.members_only && !access.active) || audienceLocked
+  const audienceNote = audienceBadge(event)
   const isOpen = event.status === 'open' && !isPast
   const hasTicket = isOpen && !soldOut && !membersLocked && event.ticket_price_cents !== null && event.ticket_price_cents !== undefined
   const canRegister = isOpen && (soldOut || membersLocked || hasTicket || event.action_type === 'form' || (event.action_type === 'link' && !!event.action_link))
@@ -121,6 +124,7 @@ export default function EventDetailClient({
           <div className="flex flex-wrap items-center gap-4">
             <StatusPill tone="dark" solid={isOpen && !soldOut} waiting={isOpen && soldOut}>{statusLabel}</StatusPill>
             {event.members_only && <StatusPill tone="dark">Members only</StatusPill>}
+            {audienceNote && <StatusPill tone="dark">{audienceNote}</StatusPill>}
             {event.allowed_years && event.allowed_years.length > 0 && <StatusPill tone="dark">Reserved: {yearsLabel(event.allowed_years)}</StatusPill>}
             {kind && <span className="text-[13px] text-ivory/80">{kind}</span>}
           </div>
@@ -228,7 +232,7 @@ export default function EventDetailClient({
                   ? 'Registrations open soon. Follow us on LinkedIn and Instagram not to miss them.'
                   : 'This event has ended. Look out for the next ones.'
                 : membersLocked
-                  ? 'This event is reserved for verified club members.'
+                  ? audienceLocked ? audienceError(event) : 'This event is reserved for verified club members.'
                   : soldOut
                     ? 'The event is full. Join the waitlist: if a place becomes free, we write to you.'
                     : event.registration_field === 'panelists'
@@ -245,7 +249,7 @@ export default function EventDetailClient({
                 All events
               </Link>
             ) : membersLocked ? (
-              access.loading ? null : access.authenticated ? (
+              access.loading || (audienceLocked && access.active) ? null : access.authenticated ? (
                 <Link href="/dashboard/membership" className="rd-italic text-[clamp(36px,4vw,48px)] text-club hover:underline underline-offset-[0.18em]">
                   Renew your membership
                 </Link>

@@ -7,6 +7,9 @@ export type MemberAccess = {
   authenticated: boolean
   /** Logged in, in club_members, with an active membership (lib/membership.ts). */
   active: boolean
+  /** Club role and account email, for events reserved to a group (lib/event-audience.ts). */
+  role: string | null
+  email: string | null
 }
 
 /**
@@ -17,17 +20,17 @@ export type MemberAccess = {
 export async function getMemberAccess(): Promise<MemberAccess> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return { authenticated: false, active: false }
+  if (!user) return { authenticated: false, active: false, role: null, email: null }
 
   const member = await getSessionMember()
-  if (!member) return { authenticated: true, active: false }
+  if (!member) return { authenticated: true, active: false, role: null, email: user.email ?? null }
 
   const { data } = await createServiceClient()
     .from('club_members')
     .select('role, membership_expires_at, membership_removed_at')
     .eq('id', member.id)
     .maybeSingle()
-  return { authenticated: true, active: isMembershipActive(data) }
+  return { authenticated: true, active: isMembershipActive(data), role: data?.role ?? null, email: user.email ?? null }
 }
 
 export const MEMBERS_ONLY_ERROR = 'This event is reserved for verified club members.'

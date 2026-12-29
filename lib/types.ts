@@ -87,6 +87,9 @@ export type UpcomingEvent = {
   capacity?: number | null            // null = unlimited
   members_only?: boolean              // only verified active members can register
   allowed_years?: string[] | null     // reserved to these years of study (e.g. 'bachelor_2'); null/empty = everyone
+  audience?: string[] | null          // reserved to these groups (lib/event-audience.ts); null/empty = everyone
+  audience_mode?: 'exclusive' | 'priority' | null
+  audience_open_at?: string | null    // priority only: from then on, everyone
 }
 
 // Result of the public RPC get_event_availability()
