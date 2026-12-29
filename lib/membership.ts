@@ -66,6 +66,8 @@ export type MembershipGate = 'open' | 'removed' | 'never_paid' | 'expired'
 export function membershipGate(member: MembershipFields, now: Date = new Date()): MembershipGate {
   if (isFeeExempt(member)) return 'open'
   if (member.membership_removed_at) return 'removed'
+  // Alumni give their time (Alumni Chat): the fee never locks them out of the area.
+  if (member.role === 'alumni') return 'open'
   if (after(member.trial_ends_at, now)) return 'open'
   // No grace after the free month: whoever never paid is sent to the payment page.
   if (!member.membership_expires_at) return 'never_paid'
@@ -90,7 +92,7 @@ function zonedParts(utcMs: number): ZonedParts {
 }
 
 /** UTC instant of a wall-clock time in Europe/Rome. */
-function romeWallClockToUtc(year: number, month: number, day: number, hour: number, minute: number, second: number): Date {
+export function romeWallClockToUtc(year: number, month: number, day: number, hour: number, minute: number, second: number): Date {
   const asUtc = Date.UTC(year, month - 1, day, hour, minute, second)
   // Offset of Rome at (roughly) that instant; re-evaluated once to settle on DST edges.
   let guess = asUtc

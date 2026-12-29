@@ -208,6 +208,8 @@ export default function DashboardPage() {
         {canRequestLetter(profile) && <Pill href="/dashboard/confirmation">Membership letter</Pill>}
         <Pill href="/dashboard/calendar">My calendar</Pill>
         <Pill href="/dashboard/mentorship">Mentorship</Pill>
+        <Pill href="/dashboard/alumni-chat">Alumni Chat</Pill>
+        {profile.role === 'alumni' && <Pill href="/dashboard/alumni-chat/me">My availability</Pill>}
       </div>
 
       {/* Teams, on mobile (the desktop sidebar already lists them) */}

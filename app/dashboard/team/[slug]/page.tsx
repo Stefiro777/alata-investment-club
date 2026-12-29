@@ -17,7 +17,7 @@ import EventsContent from './EventsContent'
 const COPY: Record<string, { title: string; sub: string; visible: string }> = {
   events: { title: 'Events', sub: 'Create and manage the club’s events, registrations, stories, partners and venues.', visible: 'Visible to Events, Management and the BoD.' },
   media: { title: 'Media', sub: 'Posts, the editorial plan and the shop.', visible: 'Visible to Media, Management and the BoD.' },
-  career: { title: 'Career', sub: 'Bookings, mentors, job offers, resources and the PR tracker.', visible: 'Visible to Career, Management and the BoD.' },
+  career: { title: 'Career', sub: 'Job offers, resources and the PR tracker.', visible: 'Visible to Career, Management and the BoD.' },
 }
 
 function MediaTeam() {
@@ -56,8 +56,7 @@ function CareerTeam() {
       {tab === 'pr' ? (
         <div className="mt-8"><PRTracker /></div>
       ) : (
-        <Section title="Mentors, offers and resources">
-          <Row title="Bookings and mentors" detail="Sessions booked, mentors, availability and cart suggestions." href="/dashboard/career/bookings" action="Open" />
+        <Section title="Offers and resources">
           <Row title="Job applications" detail="Applications received through the job offers on Career Resources, with CVs." href="/dashboard/career/applications" action="Open" />
           <Row title="Resources" detail="Add or change what members see in Career Resources." href="/dashboard/career/resources" action="Edit" />
         </Section>

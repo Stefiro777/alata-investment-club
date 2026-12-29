@@ -5,64 +5,9 @@ import { createClient } from '@/lib/supabase'
 import { Section } from '@/app/components/member/ui'
 import { fieldCls, labelCls, errorCls } from '@/components/admin/crm/ui'
 import { ABOUT_STATS_KEY, ABOUT_STATS_COUNT, type AboutStat } from '@/lib/about-stats'
-import { SESSION_PRICE_KEY, formatSessionPrice, parseSessionPrice } from '@/lib/session-price'
 
 const saveAction = 'rd-italic text-[24px] text-club hover:underline underline-offset-[0.18em] disabled:opacity-50'
 
-/** Board > Overview: what the Career session costs. Free for active members; the server computes the price at booking. */
-export function CareerPriceSection({ initialCents }: { initialCents: string }) {
-  const [price, setPrice] = useState(() => formatSessionPrice(initialCents))
-  const [saving, setSaving] = useState(false)
-  const [saved, setSaved] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  async function save(e: React.FormEvent) {
-    e.preventDefault()
-    setSaved(false)
-    setError(null)
-    const parsed = parseSessionPrice(price)
-    if ('error' in parsed) { setError(parsed.error); return }
-    setSaving(true)
-    const { error: err } = await createClient()
-      .from('settings')
-      .upsert({ key: SESSION_PRICE_KEY, value: String(parsed.cents) }, { onConflict: 'key' })
-    if (err) setError(err.message)
-    else {
-      setPrice(formatSessionPrice(String(parsed.cents)))
-      setSaved(true)
-      setTimeout(() => setSaved(false), 3000)
-    }
-    setSaving(false)
-  }
-
-  return (
-    <Section id="career-service" title="Career session" meta="30 minutes">
-      <form onSubmit={save} className="pt-3">
-        <p className="text-[12px] leading-[1.6] text-earth-600">
-          One price for every session with a mentor. Sessions are free for members with an active membership;
-          the price is always computed by the server at booking.
-        </p>
-        <label className="mt-5 block">
-          <span className={labelCls}>Price (€)</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            value={price}
-            onChange={e => setPrice(e.target.value)}
-            aria-label="Career session price in euro"
-            placeholder="30,00"
-            className={`${fieldCls} sm:w-40`}
-          />
-        </label>
-        {error && <p role="alert" className={`${errorCls} mt-4`}>{error}</p>}
-        <div className="mt-5 flex items-baseline gap-5">
-          <button type="submit" disabled={saving} className={saveAction}>{saving ? 'Saving…' : 'Save'}</button>
-          {saved && <span role="status" className="text-[12px] text-earth-600">Saved</span>}
-        </div>
-      </form>
-    </Section>
-  )
-}
 
 /** Board > Overview: the numbers band of the Home. Empty rows are not shown. */
 export function AboutMetricsSection({ initial }: { initial: AboutStat[] }) {

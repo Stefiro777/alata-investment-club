@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -40,6 +40,8 @@ export function visibleTeams(p: ShellProfile) {
 }
 
 function active(pathname: string, href: string) {
+  // "My availability" sits under Alumni Chat but has its own entry.
+  if (href === '/dashboard/alumni-chat') return pathname === href
   return href === '/dashboard' ? pathname === '/dashboard' : pathname === href || pathname.startsWith(href + '/')
 }
 
@@ -51,19 +53,9 @@ function active(pathname: string, href: string) {
 export default function MemberShell({ profile, children }: { profile: ShellProfile; children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [isMentor, setIsMentor] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const teams = visibleTeams(profile)
   const privileged = isPrivilegedProfile(profile)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/career/me')
-      .then(r => r.json())
-      .then(json => { if (!cancelled) setIsMentor(!!json.linked) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
 
   async function logout() {
     setLoggingOut(true)
@@ -98,15 +90,16 @@ export default function MemberShell({ profile, children }: { profile: ShellProfi
         <nav className="mt-[38px] flex-1 overflow-y-auto" aria-label="Member area">
           {MAIN.map(m => item(m.href, m.label, m.icon))}
           {item('/dashboard/mentorship', 'Mentorship', 'people')}
+          {item('/dashboard/alumni-chat', 'Alumni Chat', 'career')}
           {teams.length > 0 && (
             <>
               <div className="rd-eyebrow px-6 pb-2 pt-[26px] text-[10px] text-ivory/45">Teams</div>
               {teams.map(t => item(`/dashboard/team/${t.slug}`, t.label, t.icon))}
             </>
           )}
-          {(isMentor || privileged) && (
+          {(profile.role === 'alumni' || privileged) && (
             <div className="mt-[26px] border-t border-ivory/10 pt-2">
-              {isMentor && item('/dashboard/career/me', 'My mentor page', 'career')}
+              {profile.role === 'alumni' && item('/dashboard/alumni-chat/me', 'My availability', 'calendar')}
               {privileged && item('/admin', 'Board panel', 'tools')}
             </div>
           )}

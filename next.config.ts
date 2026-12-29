@@ -47,7 +47,12 @@ const nextConfig: NextConfig = {
   },
   // The page formerly called Job Offers: old links in emails and bookmarks keep working.
   async redirects() {
-    return [{ source: '/dashboard/jobs', destination: '/dashboard/career-resources', permanent: true }]
+    return [
+      { source: '/dashboard/jobs', destination: '/dashboard/career-resources', permanent: true },
+      // The public career service is closed. Temporary, so it can come back.
+      { source: '/career-service', destination: '/', permanent: false },
+      { source: '/career-service/:path*', destination: '/', permanent: false },
+    ]
   },
   images: {
     unoptimized: true,

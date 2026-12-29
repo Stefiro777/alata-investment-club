@@ -4,10 +4,9 @@ import OverviewSwitches from './OverviewSwitches'
 import InviteMember, { type InviteItem } from './InviteMember'
 import { isMissingColumn } from '@/lib/invite-status'
 import FlagshipCreditsEditor from './FlagshipCreditsEditor'
-import { CareerPriceSection, AboutMetricsSection } from './OverviewSettings'
+import { AboutMetricsSection } from './OverviewSettings'
 import { ABOUT_STATS_KEY, parseAboutStats } from '@/lib/about-stats'
 import { FLAGSHIP_CREDITS_KEY, parseFlagshipCredits } from '@/lib/flagship-credits'
-import { SESSION_PRICE_KEY } from '@/lib/session-price'
 import { isFeeExempt, isMembershipActive, membershipValidUntil } from '@/lib/membership'
 
 export const dynamic = 'force-dynamic'
@@ -26,7 +25,7 @@ export default async function BoardOverviewPage() {
   const in30 = new Date(now.getTime() + 30 * 86_400_000).toISOString()
   const since30 = new Date(now.getTime() - 30 * 86_400_000).toISOString()
 
-  const [members, nextEvents, revenue, applications, settings, costsNoReceipt, partners, invites, careerPrice, aboutStats, flagshipCredits] = await Promise.all([
+  const [members, nextEvents, revenue, applications, settings, costsNoReceipt, partners, invites, aboutStats, flagshipCredits] = await Promise.all([
     db.from('club_members').select('*'),
     db.from('upcoming_events').select('id, title, status, date').gte('date', today).neq('status', 'completed').order('date', { ascending: true }).limit(1),
     db.from('transactions').select('amount').eq('type', 'revenue').gte('date', quarterStart(now)),
@@ -38,7 +37,6 @@ export default async function BoardOverviewPage() {
     // All the invitations: waiting, accepted and cancelled.
     db.from('invites').select('id, email, team, lab_subdivision, created_at, used_at, revoked_at').order('created_at', { ascending: false }),
     // Site settings, edited here.
-    db.from('settings').select('value').eq('key', SESSION_PRICE_KEY).maybeSingle(),
     db.from('settings').select('value').eq('key', ABOUT_STATS_KEY).maybeSingle(),
     db.from('settings').select('value').eq('key', FLAGSHIP_CREDITS_KEY).maybeSingle(),
   ])
@@ -118,7 +116,6 @@ export default async function BoardOverviewPage() {
       </div>
 
       <div className="grid gap-x-12 lg:grid-cols-2">
-        <CareerPriceSection initialCents={careerPrice.data?.value ?? '3000'} />
         <AboutMetricsSection initial={parseAboutStats(aboutStats.data?.value)} />
         <FlagshipCreditsEditor initial={parseFlagshipCredits(flagshipCredits.data?.value)} />
       </div>
