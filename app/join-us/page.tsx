@@ -6,6 +6,8 @@ import { VeiledMedia, ScrollProgress } from '@/app/components/site/Media'
 import { StatusPill } from '@/app/components/site/ui'
 import JoinForm from './JoinForm'
 import WaitlistForm from './WaitlistForm'
+import MemberVoices from './MemberVoices'
+import type { Review } from '@/lib/types'
 import { ApplyGate, ApplyTrigger } from './ApplyGate'
 
 export const dynamic = 'force-dynamic'
@@ -18,7 +20,10 @@ export const metadata: Metadata = {
 
 export default async function JoinUsPage() {
   const supabase = await createClient()
-  const { data: rows } = await supabase.from('settings').select('key, value').in('key', ['applications_open', 'applications_intake_label'])
+  const [{ data: rows }, { data: reviews }] = await Promise.all([
+    supabase.from('settings').select('key, value').in('key', ['applications_open', 'applications_intake_label', 'show_events_reviews']),
+    supabase.from('reviews').select('*').eq('type', 'events').eq('visible', true).order('created_at', { ascending: true }),
+  ])
   const setting = (k: string) => rows?.find(r => r.key === k)?.value ?? null
   const open = setting('applications_open') === 'true'
   const intake = setting('applications_intake_label')
@@ -96,6 +101,8 @@ export default async function JoinUsPage() {
           </div>
         </div>
       </section>
+
+      {setting('show_events_reviews') === 'true' && <MemberVoices reviews={(reviews ?? []) as Review[]} />}
 
       {/* J6 · Member request, or the waiting list while applications are closed */}
       {open ? (

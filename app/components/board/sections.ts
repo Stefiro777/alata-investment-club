@@ -22,6 +22,7 @@ export const BOARD_SECTIONS: BoardSection[] = [
       { href: '/admin/people', label: 'People and alumni' },
       { href: '/admin/partners', label: 'Partners' },
       { href: '/admin/featured-reports', label: 'Reports' },
+      { href: '/admin/reviews', label: 'Reviews' },
       { href: '/admin/dashboard', label: 'Resources' },
     ],
   },
