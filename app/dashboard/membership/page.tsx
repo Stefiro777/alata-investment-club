@@ -1,6 +1,6 @@
 'use client'
 
-import { computeMembershipExpiry, renewalRuleFromSettings, MEMBERSHIP_TIMEZONE } from '@/lib/membership'
+import { computeMembershipExpiry, renewalRuleFromSettings, isFeeExempt, MEMBERSHIP_TIMEZONE } from '@/lib/membership'
 import { useEffect, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -22,7 +22,7 @@ type Settings   = {
   renewal_cutoff_month?: number | null
   renewal_cutoff_day?: number | null
 }
-type MemberData = { full_name: string; email: string; membership_expires_at: string | null }
+type MemberData = { full_name: string; email: string; role: string | null; membership_expires_at: string | null }
 type View = 'main' | 'summary' | 'payment' | 'success'
 
 function formatDate(iso: string): string {
@@ -228,7 +228,7 @@ export default function MembershipPage() {
       const [{ data: m }, sRes] = await Promise.all([
         supabase
           .from('club_members')
-          .select('full_name, email, membership_expires_at')
+          .select('full_name, email, role, membership_expires_at')
           .eq('email', user.email ?? '')
           .maybeSingle(),
         fetch('/api/membership/settings'),
@@ -307,6 +307,22 @@ export default function MembershipPage() {
   const isExpired = diffMs !== null && diffMs <= 0
   const isSoon    = diffMs !== null && diffMs > 0 && Math.floor(diffMs / 86400000) <= 7
   const isActive  = !isExpired && !isSoon
+
+  // ── BoD: no fee, so no price, button or payment view ──────────────────────
+  if (isFeeExempt(member)) {
+    return (
+      <div className="max-w-2xl mx-auto px-6 lg:px-8 py-12" style={{ fontFamily: 'Inter, sans-serif' }}>
+        <div className="mb-10">
+          <h1 className="font-serif text-4xl font-bold text-gray-900 mb-3">Membership</h1>
+          <div className="w-8 h-px bg-forest" />
+        </div>
+        <div className="border border-forest bg-forest/5 px-5 py-4">
+          <p className="text-xs font-semibold uppercase tracking-widest text-forest mb-1">Membership attiva</p>
+          <p className="text-sm text-gray-600">Fai parte del Board of Directors: la quota annuale non è dovuta.</p>
+        </div>
+      </div>
+    )
+  }
 
   // ── Success ───────────────────────────────────────────────────────────────
   if (view === 'success') {

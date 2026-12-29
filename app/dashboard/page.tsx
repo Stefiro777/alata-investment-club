@@ -11,6 +11,7 @@ import { DASHBOARD_QUOTES } from '@/lib/dashboard-quotes'
 import { isPubliclyHidden } from '@/lib/public-filters'
 import { Section, Row, FieldRow, Pill, ProgressRule } from '@/app/components/member/ui'
 import { gettingStartedFor } from '@/lib/getting-started'
+import { isFeeExempt } from '@/lib/membership'
 
 type NextEvent = {
   id: string; slug: string | null; title: string; date: string; status: string | null
@@ -67,6 +68,9 @@ function MembershipNotice({ profile }: { profile: MemberProfile }) {
   const exp = profile.membership_expires_at ? new Date(profile.membership_expires_at) : null
   const [now] = useState(() => Date.now())
   const days = exp ? Math.floor((exp.getTime() - now) / 86_400_000) : null
+
+  // No fee, nothing to say (also for an old ?membership= link).
+  if (isFeeExempt(profile)) return null
 
   let text: string | null = null
   if (flag === 'removed') text = 'You are no longer part of the membership. For information, write to the Board.'

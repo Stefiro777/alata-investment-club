@@ -1,6 +1,6 @@
 import { createClient, createServiceClient } from '@/lib/supabase-server'
 import { getSessionMember } from '@/lib/auth'
-import { isMembershipActive } from '@/lib/career-session'
+import { isFeeExempt, isMembershipActive, type MembershipFields } from '@/lib/membership'
 
 export type DiscountCode = {
   id: string
@@ -30,7 +30,7 @@ type MemberState = 'guest' | 'non_member' | 'expired' | 'active'
  */
 async function getMemberState(authHeader: string | null): Promise<MemberState> {
   const service = createServiceClient()
-  const columns = 'membership_expires_at, membership_removed_at'
+  const columns = 'role, membership_expires_at, membership_removed_at'
 
   if (authHeader?.startsWith('Bearer ')) {
     const { data: { user } } = await service.auth.getUser(authHeader.slice(7))
@@ -53,8 +53,8 @@ async function getMemberState(authHeader: string | null): Promise<MemberState> {
   return user ? 'non_member' : 'guest'
 }
 
-function stateOf(member: { membership_expires_at: string | null; membership_removed_at: string | null } | null): MemberState {
-  if (!member || member.membership_removed_at) return 'non_member'
+function stateOf(member: MembershipFields | null): MemberState {
+  if (!member || (member.membership_removed_at && !isFeeExempt(member))) return 'non_member'
   return isMembershipActive(member) ? 'active' : 'expired'
 }
 

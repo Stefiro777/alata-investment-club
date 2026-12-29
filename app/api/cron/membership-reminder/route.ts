@@ -1,6 +1,7 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { Resend } from 'resend'
 import { NextRequest, NextResponse } from 'next/server'
+import { isFeeExempt } from '@/lib/membership'
 
 const resend = new Resend(process.env.RESEND_API_KEY)
 const FROM   = 'Alata Investment Club <noreply@alatainvestmentclub.com>'
@@ -97,7 +98,7 @@ export async function GET(req: NextRequest) {
   const now = Date.now()
   const { data: members, error } = await db
     .from('club_members')
-    .select('id, full_name, email, membership_expires_at, membership_reminder_sent_for')
+    .select('id, full_name, email, role, membership_expires_at, membership_reminder_sent_for')
     .gte('membership_expires_at', new Date(now).toISOString())
     .lte('membership_expires_at', new Date(now + REMINDER_WINDOW_DAYS * DAY_MS).toISOString())
     .not('email', 'is', null)
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
 
   const due = (members ?? []).filter(m => {
     if (!m.email || !m.membership_expires_at) return false
+    if (isFeeExempt(m)) return false // no fee, no renewal reminder
     // Already reminded for this very expiry date.
     if (m.membership_reminder_sent_for &&
         new Date(m.membership_reminder_sent_for).getTime() === new Date(m.membership_expires_at).getTime()) return false

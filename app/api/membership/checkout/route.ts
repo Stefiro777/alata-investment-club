@@ -1,6 +1,7 @@
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import Stripe from 'stripe'
+import { isFeeExempt, FEE_EXEMPT_ERROR } from '@/lib/membership'
 
 const supabaseAdmin = createSupabaseAdmin(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -21,11 +22,12 @@ export async function POST(req: NextRequest) {
   // Fetch member record
   const { data: member } = await supabaseAdmin
     .from('club_members')
-    .select('id, email, full_name, membership_removed_at')
+    .select('id, email, full_name, role, membership_removed_at')
     .eq('email', user.email ?? '')
     .maybeSingle()
 
   if (!member) return NextResponse.json({ error: 'Member not found' }, { status: 404 })
+  if (isFeeExempt(member)) return NextResponse.json({ error: FEE_EXEMPT_ERROR }, { status: 403 })
   if (member.membership_removed_at) {
     return NextResponse.json({ error: 'Your membership was removed. Please contact the board.' }, { status: 403 })
   }

@@ -3,6 +3,7 @@
 import { useRef, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { renderCardJpeg } from '@/lib/card-download'
+import { isFeeExempt, isMembershipActive, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
 
 interface MembershipCardProps {
   name: string
@@ -35,8 +36,9 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
   const [photoFailed, setPhotoFailed] = useState<string | null>(null)
   const showPhoto = !!photoUrl && photoFailed !== photoUrl
 
-  const isExpired = expiresAt ? new Date(expiresAt) <= new Date() : true
-  const isSoon    = !isExpired && expiresAt
+  const exempt    = isFeeExempt({ role })
+  const isExpired = !isMembershipActive({ role, membership_expires_at: expiresAt })
+  const isSoon    = !exempt && !isExpired && expiresAt
     ? (new Date(expiresAt).getTime() - Date.now()) < 7 * 86400000
     : false
 
@@ -165,7 +167,7 @@ export default function MembershipCard({ name, role, memberId, memberSince, expi
             <div style={{ textAlign: 'right' }}>
               <p style={{ margin: '0 0 5px', color: 'rgba(255,255,255,0.5)', fontSize: 7, letterSpacing: '0.4em', textTransform: 'uppercase' }}>VALID UNTIL</p>
               <p style={{ margin: 0, color: 'white', fontSize: 14, fontWeight: 300 }}>
-                {expiresAt ? fmtDate(expiresAt) : '—'}
+                {exempt ? FEE_EXEMPT_VALIDITY : expiresAt ? fmtDate(expiresAt) : '—'}
               </p>
               {memberId && (
                 <p style={{ margin: '5px 0 0', color: 'rgba(255,255,255,0.4)', fontSize: 8, letterSpacing: '0.15em' }}>{memberId}</p>

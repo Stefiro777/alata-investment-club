@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { roleLabel } from '@/lib/roles'
+import { isFeeExempt, isMembershipActive, FEE_EXEMPT_VALIDITY } from '@/lib/membership'
 
 export const metadata: Metadata = {
   title: 'Membership verification — Alata Investment Club',
@@ -24,11 +25,11 @@ export default async function VerifyPage({ params }: { params: Promise<{ memberI
 
   const { data } = await supabase
     .from('club_members')
-    .select('full_name, role, membership_expires_at')
+    .select('full_name, role, membership_expires_at, membership_removed_at')
     .eq('member_id', memberId)
     .maybeSingle()
 
-  const valid = !!data?.membership_expires_at && new Date(data.membership_expires_at) > new Date()
+  const valid = isMembershipActive(data)
 
   return (
     <div className={`flex min-h-screen flex-col ${valid ? 'bg-pine text-ivory' : 'bg-ivory text-night'}`}>
@@ -49,7 +50,7 @@ export default async function VerifyPage({ params }: { params: Promise<{ memberI
               </div>
               <div>
                 <dt className="text-[13px] text-ivory/70">Valid until</dt>
-                <dd className="rd-display mt-1 text-[24px]">{fmtDate(data.membership_expires_at!)}</dd>
+                <dd className="rd-display mt-1 text-[24px]">{isFeeExempt(data) ? FEE_EXEMPT_VALIDITY : fmtDate(data.membership_expires_at!)}</dd>
               </div>
             </dl>
             <p className="mt-8 text-[12px] tracking-[0.06em] text-ivory/60">Card {memberId}</p>

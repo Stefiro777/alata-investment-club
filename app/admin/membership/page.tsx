@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createClient } from '@/lib/supabase'
 import AdminNavbar from '../components/AdminNavbar'
 import { roleLabel } from '@/lib/roles'
+import { isFeeExempt } from '@/lib/membership'
 
 // ── Types ─────────────────────────────────────────────────────────────────────
 
@@ -35,7 +36,8 @@ function fmtDate(iso: string | null): string {
   return new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })
 }
 
-function memberStatus(iso: string | null): { label: string; cls: string } {
+function memberStatus(role: string, iso: string | null): { label: string; cls: string } {
+  if (isFeeExempt({ role })) return { label: 'ESENTE', cls: 'bg-green-100 text-green-700' }
   if (!iso) return { label: 'N/D', cls: 'bg-gray-100 text-gray-500' }
   const diff = new Date(iso).getTime() - Date.now()
   if (diff <= 0)              return { label: 'SCADUTA',       cls: 'bg-red-100 text-red-700' }
@@ -47,9 +49,11 @@ function memberStatus(iso: string | null): { label: string; cls: string } {
 
 function KpiBar({ members }: { members: MemberRow[] }) {
   const [now] = useState(() => Date.now())
-  const active  = members.filter(m => m.membership_expires_at && new Date(m.membership_expires_at).getTime() > now + 7 * 86400000).length
-  const soon    = members.filter(m => m.membership_expires_at && new Date(m.membership_expires_at).getTime() > now && new Date(m.membership_expires_at).getTime() <= now + 7 * 86400000).length
-  const expired = members.filter(m => !m.membership_expires_at || new Date(m.membership_expires_at).getTime() <= now).length
+  const exempt  = members.filter(isFeeExempt).length
+  const paying  = members.filter(m => !isFeeExempt(m))
+  const active  = exempt + paying.filter(m => m.membership_expires_at && new Date(m.membership_expires_at).getTime() > now + 7 * 86400000).length
+  const soon    = paying.filter(m => m.membership_expires_at && new Date(m.membership_expires_at).getTime() > now && new Date(m.membership_expires_at).getTime() <= now + 7 * 86400000).length
+  const expired = paying.filter(m => !m.membership_expires_at || new Date(m.membership_expires_at).getTime() <= now).length
 
   return (
     <div className="grid grid-cols-3 gap-4 mb-10">
@@ -227,9 +231,10 @@ function MembersTable({ token }: { token: string }) {
             </div>
             {members.map((m, i) => {
               const removed = !!m.membership_removed_at
-              const status = removed
+              // The BoD exemption wins over an earlier removal.
+              const status = removed && !isFeeExempt(m)
                 ? { label: 'RIMOSSO', cls: 'bg-gray-200 text-gray-700' }
-                : memberStatus(m.membership_expires_at)
+                : memberStatus(m.role, m.membership_expires_at)
               const isEdit = editId === m.id
               return (
                 <div key={m.id}

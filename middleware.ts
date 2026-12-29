@@ -1,7 +1,7 @@
 import { createServerClient } from '@supabase/ssr'
 import { createClient as createSupabaseAdmin } from '@supabase/supabase-js'
 import { NextResponse, type NextRequest } from 'next/server'
-import { MEMBERSHIP_GRACE_DAYS } from '@/lib/membership'
+import { membershipGate } from '@/lib/membership'
 
 const MEMBERSHIP_EXEMPT_EMAIL = 'finullistefano@gmail.com'
 
@@ -71,30 +71,22 @@ export async function middleware(request: NextRequest) {
         )
         const { data: member } = await adminClient
           .from('club_members')
-          .select('membership_expires_at, membership_removed_at')
+          .select('role, membership_expires_at, membership_removed_at')
           .eq('email', user.email ?? '')
           .maybeSingle()
 
         if (member) {
-          // Removed from the membership: no grace period, straight to the dashboard home.
-          if (member.membership_removed_at) {
-            const url = new URL('/dashboard', request.url)
-            url.searchParams.set('membership', 'removed')
-            return NextResponse.redirect(url)
-          }
-          if (!member.membership_expires_at) {
-            // Never set — new member, needs to activate
+          // The rules (BoD exemption, removal, grace period) live in lib/membership.ts.
+          const gate = membershipGate(member)
+          if (gate === 'never_paid') {
+            // New member, needs to activate
             const url = new URL('/dashboard/membership', request.url)
             url.searchParams.set('new', 'true')
             return NextResponse.redirect(url)
           }
-          // Grace period: the dashboard stays reachable for MEMBERSHIP_GRACE_DAYS
-          // after the expiry (31/12), to let members renew without being locked out.
-          const graceEndsAt = new Date(member.membership_expires_at).getTime() + MEMBERSHIP_GRACE_DAYS * 86_400_000
-          if (graceEndsAt < Date.now()) {
-            // Expired beyond the grace period
+          if (gate !== 'open') {
             const url = new URL('/dashboard', request.url)
-            url.searchParams.set('membership', 'expired')
+            url.searchParams.set('membership', gate)
             return NextResponse.redirect(url)
           }
         }

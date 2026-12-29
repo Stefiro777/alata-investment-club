@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import { isMembershipActive, type MembershipFields } from '@/lib/membership'
 
 /** Every Career session lasts 30 minutes. */
 export const CAREER_SESSION_MINUTES = 30
@@ -15,17 +16,6 @@ export async function getSessionPriceCents(supabase: SupabaseClient): Promise<nu
   return Number.isInteger(cents) && cents >= 0 ? cents : DEFAULT_SESSION_PRICE_CENTS
 }
 
-type MembershipFields = {
-  membership_expires_at: string | null
-  membership_removed_at: string | null
-}
-
-/** Active = not removed from the membership and not expired. */
-export function isMembershipActive(member: MembershipFields | null | undefined): boolean {
-  if (!member || member.membership_removed_at) return false
-  return !!member.membership_expires_at && new Date(member.membership_expires_at) > new Date()
-}
-
 /** The club member behind a `Bearer <access token>` header, or null. */
 export async function getMemberFromAuthHeader(
   supabase: SupabaseClient,
@@ -36,7 +26,7 @@ export async function getMemberFromAuthHeader(
   if (!user?.email) return null
   const { data: member } = await supabase
     .from('club_members')
-    .select('id, membership_expires_at, membership_removed_at')
+    .select('id, role, membership_expires_at, membership_removed_at')
     .eq('email', user.email)
     .maybeSingle()
   return member ?? null

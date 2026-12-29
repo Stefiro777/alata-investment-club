@@ -1,6 +1,52 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { computeMembershipExpiry, renewalRuleFromSettings, DEFAULT_RENEWAL_RULE } from './membership.ts'
+import {
+  computeMembershipExpiry, renewalRuleFromSettings, DEFAULT_RENEWAL_RULE,
+  isFeeExempt, isMembershipActive, membershipGate,
+} from './membership.ts'
+
+const NOW = new Date('2027-03-01T12:00:00Z') // past 31/12/2026 and its grace period
+const LAST_YEAR = '2026-12-31T22:59:59.000Z'
+const fields = (role: string, expires: string | null, removed: string | null = null) =>
+  ({ role, membership_expires_at: expires, membership_removed_at: removed })
+
+test('only the BoD is exempt from the fee', () => {
+  assert.equal(isFeeExempt({ role: 'bod' }), true)
+  for (const role of ['director', 'member', 'lab', 'media', 'career', 'events', 'alumni', null]) {
+    assert.equal(isFeeExempt({ role }), false, String(role))
+  }
+  assert.equal(isFeeExempt(null), false)
+})
+
+test('the BoD is always active and never gated, whatever the dates say', () => {
+  for (const m of [fields('bod', null), fields('bod', LAST_YEAR), fields('bod', null, '2026-11-01T00:00:00Z')]) {
+    assert.equal(isMembershipActive(m, NOW), true)
+    assert.equal(membershipGate(m, NOW), 'open')
+  }
+})
+
+test('Management pays like everybody else', () => {
+  assert.equal(isMembershipActive(fields('director', LAST_YEAR), NOW), false)
+  assert.equal(membershipGate(fields('director', LAST_YEAR), NOW), 'expired')
+  assert.equal(membershipGate(fields('director', null), NOW), 'never_paid')
+})
+
+test('whoever leaves the BoD is back to the normal rules on the stored date', () => {
+  const before = fields('bod', LAST_YEAR)
+  const after = { ...before, role: 'member' }
+  assert.equal(isMembershipActive(before, NOW), true)
+  assert.equal(isMembershipActive(after, NOW), false)
+  assert.equal(membershipGate(after, NOW), 'expired')
+})
+
+test('normal members: active until the expiry, then grace, removal cuts at once', () => {
+  const inGrace = new Date('2027-01-10T12:00:00Z')
+  assert.equal(isMembershipActive(fields('member', LAST_YEAR), new Date('2026-12-30T12:00:00Z')), true)
+  assert.equal(isMembershipActive(fields('member', LAST_YEAR), inGrace), false)
+  assert.equal(membershipGate(fields('member', LAST_YEAR), inGrace), 'open')
+  assert.equal(membershipGate(fields('member', null, '2026-11-01T00:00:00Z'), inGrace), 'removed')
+  assert.equal(isMembershipActive(null, NOW), false)
+})
 
 const iso = (s: string) => computeMembershipExpiry(new Date(s)).toISOString()
 

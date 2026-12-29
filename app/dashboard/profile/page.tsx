@@ -7,6 +7,7 @@ import { createClient } from '@/lib/supabase'
 import MembershipCard from '@/components/dashboard/MembershipCard'
 import { useProfile, useUpdateProfile } from '../DashboardProfileContext'
 import { PageTitle, Section, FieldRow, ProgressRule } from '@/app/components/member/ui'
+import { isFeeExempt } from '@/lib/membership'
 
 type EditKey = 'phone' | 'degree_programme' | 'year' | 'linkedin_url'
 
@@ -101,7 +102,9 @@ export default function ProfilePage() {
             photoUrl={profile.photo_url ?? null}
           />
           <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2">
-            <Link href="/dashboard/membership" className="rd-italic text-[24px] text-club hover:underline underline-offset-[0.18em]">Renew</Link>
+            {!isFeeExempt(profile) && (
+              <Link href="/dashboard/membership" className="rd-italic text-[24px] text-club hover:underline underline-offset-[0.18em]">Renew</Link>
+            )}
             {profile.member_id && (
               <Link href={`/verify/${profile.member_id}`} target="_blank" className="rd-italic text-[24px] hover:underline underline-offset-[0.18em]">Show the check page</Link>
             )}
