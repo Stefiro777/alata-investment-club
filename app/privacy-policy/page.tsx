@@ -65,6 +65,12 @@ export default function PrivacyPolicyPage() {
               The legal basis for processing is your explicit consent provided at the time of application, and the
               performance of the membership relationship.
             </p>
+            <p className="mt-3">
+              <strong>Applications waiting list.</strong> While applications are closed you can leave your name and email
+              on our Join Us page. We use them only to email you when applications open, on the basis of your consent.
+              The list is visible only to the Board and Management. To protect the form from abuse we keep an
+              irreversible fingerprint of your IP address for up to 24 hours, on the basis of our legitimate interest.
+            </p>
           </section>
 
           <section>
@@ -98,6 +104,7 @@ export default function PrivacyPolicyPage() {
             <h2 className="font-serif text-[28px] font-medium leading-[1.15] text-night mb-3">5. Data Retention</h2>
             <ul className="list-disc list-inside space-y-1 text-earth-700">
               <li>Application data (from candidates not admitted) is retained for <strong>1 year</strong> from the date of submission, then deleted.</li>
+              <li>Waiting list entries are deleted when you unsubscribe (every email has a link) or submit an application, and in any case after <strong>24 months</strong>.</li>
               <li>Member data is retained for the <strong>duration of the membership</strong> and deleted upon withdrawal or end of membership.</li>
             </ul>
           </section>

@@ -86,6 +86,8 @@ export async function POST(req: NextRequest) {
   const { error } = await supabase.from('applications').insert({ ...base, motivazione, track: 'member' })
   if (error) return NextResponse.json({ error: error.message }, { status: 400 })
 
+  // Who has applied no longer needs to be told that applications are open.
+  await supabase.from('application_waitlist').delete().eq('email', email.toLowerCase())
   await sendConfirmation({ ...base, motivazione, track: 'member' })
   return NextResponse.json({ success: true })
 }

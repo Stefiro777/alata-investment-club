@@ -5,6 +5,7 @@ import SiteFooter from '@/app/components/site/SiteFooter'
 import { VeiledMedia, ScrollProgress } from '@/app/components/site/Media'
 import { StatusPill } from '@/app/components/site/ui'
 import JoinForm from './JoinForm'
+import WaitlistForm from './WaitlistForm'
 import { ApplyGate, ApplyTrigger } from './ApplyGate'
 
 export const dynamic = 'force-dynamic'
@@ -13,17 +14,6 @@ export const metadata: Metadata = {
   title: 'Join Us — Alata Investment Club',
   description: 'Become a Member of Alata Investment Club: every event, every conversation, and your membership card.',
   alternates: { canonical: 'https://alatainvestmentclub.com/join-us' },
-}
-
-function Closed() {
-  return (
-    <div>
-      <p className="rd-display text-[clamp(32px,3.5vw,44px)]">Applications are closed for now.</p>
-      <p className="mt-3 max-w-[460px] text-[15px] leading-[1.7] text-earth-700">
-        They open again with the next intake. Follow us on LinkedIn and Instagram to know when.
-      </p>
-    </div>
-  )
 }
 
 export default async function JoinUsPage() {
@@ -52,7 +42,9 @@ export default async function JoinUsPage() {
                 : 'Applications are closed for now.'}
             </span>
           </div>
-          <ApplyTrigger className="rd-italic mt-10 self-start text-[clamp(32px,3.3vw,40px)] leading-[1.2] hover:underline underline-offset-[0.18em]">Become a Member</ApplyTrigger>
+          {open
+            ? <ApplyTrigger className="rd-italic mt-10 self-start text-[clamp(32px,3.3vw,40px)] leading-[1.2] hover:underline underline-offset-[0.18em]">Become a Member</ApplyTrigger>
+            : <a href="#apply-member" className="rd-italic mt-10 self-start text-[clamp(32px,3.3vw,40px)] leading-[1.2] hover:underline underline-offset-[0.18em]">Join the waiting list</a>}
         </div>
       </section>
 
@@ -64,9 +56,11 @@ export default async function JoinUsPage() {
               <h2 className="rd-display text-[clamp(64px,8.7vw,104px)] leading-[1.12]">Members</h2>
               <p className="mt-4 max-w-[520px] text-[18px] leading-[1.7] text-ivory/[0.86]">You don&apos;t need to run the club to be part of it.</p>
             </div>
-            <ApplyTrigger className="inline-flex items-center gap-2.5 self-start rounded-full border border-ivory/70 px-[30px] py-[15px] text-[12px] font-semibold uppercase tracking-[0.14em] hover:bg-ivory/10 md:mt-12">
-              Become a Member <span aria-hidden className="text-[16px] tracking-normal">&rarr;</span>
-            </ApplyTrigger>
+            {open && (
+              <ApplyTrigger className="inline-flex items-center gap-2.5 self-start rounded-full border border-ivory/70 px-[30px] py-[15px] text-[12px] font-semibold uppercase tracking-[0.14em] hover:bg-ivory/10 md:mt-12">
+                Become a Member <span aria-hidden className="text-[16px] tracking-normal">&rarr;</span>
+              </ApplyTrigger>
+            )}
           </div>
           <div className="mt-14 grid gap-14 md:grid-cols-[minmax(0,520px)_minmax(0,444px)] md:justify-between">
             <div className="space-y-6">
@@ -103,19 +97,33 @@ export default async function JoinUsPage() {
         </div>
       </section>
 
-      {/* J6 · Member request */}
-      <ApplyGate className="scroll-mt-4 bg-ivory py-[clamp(72px,9vw,100px)] text-night">
-        <div className="rd-gutter grid gap-10 md:grid-cols-[minmax(0,400px)_minmax(0,644px)] md:justify-between">
-          <div>
-            <h2 className="rd-display text-[clamp(52px,6vw,72px)] leading-[1.12]">Become a <em>Member</em></h2>
-            <p className="mt-8 max-w-[380px] text-[15px] leading-[1.7] text-earth-700">Tell us a little about you. No CV needed.</p>
-            <p className="mt-4 max-w-[380px] text-[13px] leading-[1.7] text-earth-500">
-              We review every request. If it is a good fit, you receive the payment link for the annual fee and your membership card.
-            </p>
+      {/* J6 · Member request, or the waiting list while applications are closed */}
+      {open ? (
+        <ApplyGate className="scroll-mt-4 bg-ivory py-[clamp(72px,9vw,100px)] text-night">
+          <div className="rd-gutter grid gap-10 md:grid-cols-[minmax(0,400px)_minmax(0,644px)] md:justify-between">
+            <div>
+              <h2 className="rd-display text-[clamp(52px,6vw,72px)] leading-[1.12]">Become a <em>Member</em></h2>
+              <p className="mt-8 max-w-[380px] text-[15px] leading-[1.7] text-earth-700">Tell us a little about you. No CV needed.</p>
+              <p className="mt-4 max-w-[380px] text-[13px] leading-[1.7] text-earth-500">
+                We review every request. If it is a good fit, you receive the payment link for the annual fee and your membership card.
+              </p>
+            </div>
+            <JoinForm />
           </div>
-          {open ? <JoinForm /> : <Closed />}
-        </div>
-      </ApplyGate>
+        </ApplyGate>
+      ) : (
+        <section id="apply-member" className="scroll-mt-4 bg-ivory py-[clamp(72px,9vw,100px)] text-night">
+          <div className="rd-gutter grid gap-10 md:grid-cols-[minmax(0,400px)_minmax(0,644px)] md:justify-between">
+            <div>
+              <h2 className="rd-display text-[clamp(52px,6vw,72px)] leading-[1.12]">Waiting <em>list</em></h2>
+              <p className="mt-8 max-w-[380px] text-[15px] leading-[1.7] text-earth-700">
+                Applications are closed for now. Leave your name and email: we email you when they open.
+              </p>
+            </div>
+            <WaitlistForm />
+          </div>
+        </section>
+      )}
 
       <SiteFooter />
       <ScrollProgress />
