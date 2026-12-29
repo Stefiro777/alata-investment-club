@@ -1,7 +1,7 @@
 'use client'
 
 import { PageTitle, Section, Pill } from '@/app/components/member/ui'
-import { MentorStrip, JobResources } from './JobsExtras'
+import { JobResources } from './JobsExtras'
 import { useState, useEffect, useRef } from 'react'
 import { createClient } from '@/lib/supabase'
 import { useProfile } from '../DashboardProfileContext'
@@ -618,7 +618,6 @@ export default function JobsPage() {
   return (
     <div>
       <PageTitle title={<>Career <em>Resources</em></>} sub="Open positions, mentors and every resource the club keeps for your applications." />
-      <MentorStrip />
 
       <Section title="Job offers" meta={`${officialOffers.length + memberOffers.length} open`}>
         <div className="mb-3 flex flex-wrap items-center gap-2.5">

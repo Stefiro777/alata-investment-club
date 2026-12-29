@@ -13,7 +13,6 @@ const LINKS = [
   { href: '/events', label: 'Events' },
   { href: '/reports', label: 'Reports' },
   { href: '/team', label: 'Team' },
-  { href: '/career-service', label: 'Career' },
   { href: '/partners', label: 'Partners' },
   { href: '/merch', label: 'Merch' },
   { href: '/join-us', label: 'Join' },

@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
@@ -51,19 +51,9 @@ function active(pathname: string, href: string) {
 export default function MemberShell({ profile, children }: { profile: ShellProfile; children: ReactNode }) {
   const pathname = usePathname()
   const router = useRouter()
-  const [isMentor, setIsMentor] = useState(false)
   const [loggingOut, setLoggingOut] = useState(false)
   const teams = visibleTeams(profile)
   const privileged = isPrivilegedProfile(profile)
-
-  useEffect(() => {
-    let cancelled = false
-    fetch('/api/career/me')
-      .then(r => r.json())
-      .then(json => { if (!cancelled) setIsMentor(!!json.linked) })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [])
 
   async function logout() {
     setLoggingOut(true)
@@ -104,10 +94,9 @@ export default function MemberShell({ profile, children }: { profile: ShellProfi
               {teams.map(t => item(`/dashboard/team/${t.slug}`, t.label, t.icon))}
             </>
           )}
-          {(isMentor || privileged) && (
+          {privileged && (
             <div className="mt-[26px] border-t border-ivory/10 pt-2">
-              {isMentor && item('/dashboard/career/me', 'My mentor page', 'career')}
-              {privileged && item('/admin', 'Board panel', 'tools')}
+              {item('/admin', 'Board panel', 'tools')}
             </div>
           )}
         </nav>
