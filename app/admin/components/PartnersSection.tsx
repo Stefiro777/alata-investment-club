@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react'
 import { createClient } from '@/lib/supabase'
+import { PARTNER_DOCUMENTS_BUCKET, partnerDocumentPath } from '@/lib/partner-document-path'
 import type { Partner, PartnerDocument } from '@/lib/types'
 import { SegmentedPills } from '@/app/components/member/ui'
 
@@ -48,10 +49,9 @@ function PartnerDocumentsSection({ partnerId }: { partnerId: string }) {
     const path = `${partnerId}/${Date.now()}-${file.name}`
     const { error: storageErr } = await supabase.storage.from('partner-documents').upload(path, file)
     if (storageErr) { setUploadError(storageErr.message); setUploading(false); return }
-    const { data: { publicUrl } } = supabase.storage.from('partner-documents').getPublicUrl(path)
     const { data: inserted, error: dbErr } = await supabase
       .from('partner_documents')
-      .insert({ partner_id: partnerId, name: docName.trim(), file_url: publicUrl, preview_count: 0 })
+      .insert({ partner_id: partnerId, name: docName.trim(), file_url: path, preview_count: 0 })
       .select('id, partner_id, name, file_url, preview_count, created_at')
       .single()
     if (dbErr) { setUploadError(dbErr.message) } else {
@@ -60,6 +60,21 @@ function PartnerDocumentsSection({ partnerId }: { partnerId: string }) {
       if (docFileRef.current) docFileRef.current.value = ''
     }
     setUploading(false)
+  }
+
+  // The bucket is private: each opening asks for a link that lasts a minute.
+  async function handleOpen(fileUrl: string) {
+    setUploadError(null)
+    // Opened before the await, or the browser blocks it as a pop-up.
+    const tab = window.open('', '_blank')
+    if (tab) tab.opener = null
+    const path = partnerDocumentPath(fileUrl)
+    const { data } = path
+      ? await createClient().storage.from(PARTNER_DOCUMENTS_BUCKET).createSignedUrl(path, 60)
+      : { data: null }
+    if (data && tab) { tab.location.href = data.signedUrl; return }
+    tab?.close()
+    setUploadError(data ? 'Allow pop-ups to open the file.' : 'Could not open the file.')
   }
 
   async function handleDelete(docId: string) {
@@ -84,10 +99,10 @@ function PartnerDocumentsSection({ partnerId }: { partnerId: string }) {
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
                   d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
               </svg>
-              <a href={doc.file_url} target="_blank" rel="noopener noreferrer"
-                className="flex-1 font-medium text-ink-900 hover:text-forest hover:underline truncate">
+              <button type="button" onClick={() => handleOpen(doc.file_url)}
+                className="flex-1 text-left font-medium text-ink-900 hover:text-forest hover:underline truncate">
                 {doc.name}
-              </a>
+              </button>
               <span className="flex-shrink-0 text-ink-400">{doc.preview_count} visualizzazioni</span>
               {confirmDeleteId === doc.id ? (
                 <div className="flex items-center gap-1 flex-shrink-0">
