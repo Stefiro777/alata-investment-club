@@ -1,4 +1,5 @@
 // Applications waiting list: the rules and the email, with no I/O (covered by tests).
+import { parseMemberRequest } from './member-request.ts'
 
 /** Reopening within this window resumes the same opening, so a switch flipped twice mails nobody twice. */
 export const REOPEN_WINDOW_MS = 7 * 24 * 3_600_000
@@ -18,15 +19,30 @@ export function reusesOpening(openedAt: string | null | undefined, now: number):
   return !!openedAt && now - new Date(openedAt).getTime() < REOPEN_WINDOW_MS
 }
 
-export type Signup = { name: string; email: string }
+/** A row of application_waitlist: the answers of a Member request, plus consent. */
+export type Signup = {
+  name: string
+  email: string
+  first_name: string
+  last_name: string
+  phone: string
+  degree_programme: string
+  motivation: string
+}
 
 export function parseSignup(body: Record<string, unknown>): Signup | { error: string } {
-  const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : ''
-  const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : ''
-  if (!name || name.length > 150) return { error: 'Please enter your name.' }
-  if (email.length > 254 || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Please enter a valid email address.' }
+  const request = parseMemberRequest(body)
+  if ('error' in request) return request
   if (body.consent !== true) return { error: 'Please accept the privacy policy to join the waiting list.' }
-  return { name, email }
+  return {
+    name: `${request.nome} ${request.cognome}`.replace(/\s+/g, ' ').slice(0, 150),
+    email: request.email.toLowerCase(),
+    first_name: request.nome,
+    last_name: request.cognome,
+    phone: request.telephone_number,
+    degree_programme: request.degree_programme,
+    motivation: request.motivazione,
+  }
 }
 
 /**

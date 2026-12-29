@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { SectionHeading } from '@/app/components/member/ui'
 
-type Entry = { id: string; name: string; email: string; created_at: string }
+type Entry = { id: string; name: string; email: string; phone: string | null; degree_programme: string | null; motivation: string | null; created_at: string }
 type Opening = { opened_at: string; sends: Record<string, number> | null } | null
 
 const fmt = (iso: string) => new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
@@ -49,7 +49,9 @@ export default function WaitlistPanel() {
             <div key={e.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-4 border-b border-night/20 py-3">
               <span className="min-w-0">
                 <span className="block font-serif text-[20px] font-medium leading-[1.1]">{e.name}</span>
-                <span className="mt-1 block truncate text-[12px] text-earth-600">{e.email} · {fmt(e.created_at)}</span>
+                <span className="mt-1 block truncate text-[12px] text-earth-600">{[e.email, e.phone, fmt(e.created_at)].filter(Boolean).join(' · ')}</span>
+                {e.degree_programme && <span className="mt-2 block text-[13px] text-earth-700">{e.degree_programme}</span>}
+                {e.motivation && <span className="mt-1 block whitespace-pre-line text-[13px] text-earth-700">{e.motivation}</span>}
               </span>
               <button type="button" onClick={() => remove(e)} className="text-[12px] underline underline-offset-4">Delete</button>
             </div>

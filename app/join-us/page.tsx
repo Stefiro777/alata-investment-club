@@ -124,7 +124,7 @@ export default async function JoinUsPage() {
             <div>
               <h2 className="rd-display text-[clamp(52px,6vw,72px)] leading-[1.12]">Waiting <em>list</em></h2>
               <p className="mt-8 max-w-[380px] text-[15px] leading-[1.7] text-earth-700">
-                Applications are closed for now. Leave your name and email: we email you when they open.
+                Applications are closed for now. Tell us a little about you: we email you when they open. No CV needed.
               </p>
             </div>
             <WaitlistForm />

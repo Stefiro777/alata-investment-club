@@ -67,8 +67,8 @@ export default function PrivacyPolicyPage() {
               performance of the membership relationship.
             </p>
             <p className="mt-3">
-              <strong>Applications waiting list.</strong> While applications are closed you can leave your name and email
-              on our Join Us page. We use them only to email you when applications open, on the basis of your consent.
+              <strong>Applications waiting list.</strong> While applications are closed you can leave your name, email,
+              phone number, degree course or occupation and why you want to join on our Join Us page. We use them only to email you when applications open, on the basis of your consent.
               The list is visible only to the Board and Management. To protect the form from abuse we keep an
               irreversible fingerprint of your IP address for up to 24 hours, on the basis of our legitimate interest.
             </p>

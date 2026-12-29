@@ -2,11 +2,12 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { batchFailure, dailyCap, openingEmail, parseSignup, reusesOpening } from './waitlist.ts'
 
-test('signup: normalised email, consent required', () => {
-  assert.deepEqual(parseSignup({ name: '  Ada   Test ', email: ' Ada@Example.INVALID ', consent: true }), { name: 'Ada Test', email: 'ada@example.invalid' })
-  assert.ok('error' in parseSignup({ name: 'Ada', email: 'ada@example.invalid', consent: false }))
-  assert.ok('error' in parseSignup({ name: '', email: 'ada@example.invalid', consent: true }))
-  assert.ok('error' in parseSignup({ name: 'Ada', email: 'not-an-email', consent: true }))
+test('signup: the questions of the application, normalised, consent required', () => {
+  const ok = { nome: ' Ada ', cognome: 'Test', email: ' Ada@Example.INVALID ', telephone_number: '+39 333 123 4567', degree_programme: 'Economics', motivazione: 'I like markets.', consent: true }
+  assert.deepEqual(parseSignup(ok), { name: 'Ada Test', email: 'ada@example.invalid', first_name: 'Ada', last_name: 'Test', phone: '+393331234567', degree_programme: 'Economics', motivation: 'I like markets.' })
+  for (const bad of [{ consent: false }, { nome: '' }, { email: 'no' }, { telephone_number: '12' }, { degree_programme: '' }, { motivazione: 'word '.repeat(201) }]) {
+    assert.ok('error' in parseSignup({ ...ok, ...bad }))
+  }
 })
 
 test('reopening within a week resumes the same opening', () => {
