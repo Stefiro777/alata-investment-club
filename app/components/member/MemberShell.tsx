@@ -97,6 +97,7 @@ export default function MemberShell({ profile, children }: { profile: ShellProfi
         </Link>
         <nav className="mt-[38px] flex-1 overflow-y-auto" aria-label="Member area">
           {MAIN.map(m => item(m.href, m.label, m.icon))}
+          {item('/dashboard/mentorship', 'Mentorship', 'people')}
           {teams.length > 0 && (
             <>
               <div className="rd-eyebrow px-6 pb-2 pt-[26px] text-[10px] text-ivory/45">Teams</div>

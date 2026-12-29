@@ -50,6 +50,7 @@ export default function PrivacyPolicyPage() {
               <li>University and degree programme</li>
               <li>Application form data (year of study, motivation)</li>
               <li>Authentication data for members accessing the reserved area</li>
+              <li>Mentorship requests of members (goal, area of interest, role of interest)</li>
             </ul>
           </section>
 

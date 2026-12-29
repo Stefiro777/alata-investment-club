@@ -38,6 +38,7 @@ export const BOARD_SECTIONS: BoardSection[] = [
       { href: '/admin/crm', label: 'Members and contacts' },
       { href: '/admin/applications', label: 'Applications' },
       { href: '/admin/membership', label: 'Membership' },
+      { href: '/admin/mentorship', label: 'Mentorship' },
     ],
   },
   {
