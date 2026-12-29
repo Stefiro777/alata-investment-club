@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { PageTitle, SectionHeading, pillClass } from '@/app/components/member/ui'
 import ManagePanel from '@/app/components/alumni-chat/ManagePanel'
 import { formatCall } from '@/lib/alumni-chat'
+import CancelButton from '@/app/components/alumni-chat/CancelButton'
 
 type Alumnus = { id: string; name: string; visible: boolean; hasLink: boolean }
-type Booking = { id: string; startsAt: string; context: string; mailSent: boolean; alumnus: string; member: string }
+type Booking = { id: string; startsAt: string; context: string; mailSent: boolean; cancelled: boolean; alumnus: string; member: string }
 
 export default function AlumniChatClient() {
   const [data, setData] = useState<{ alumni: Alumnus[]; bookings: Booking[] } | null>(null)
@@ -62,7 +63,8 @@ export default function AlumniChatClient() {
               {data.bookings.map(b => (
                 <li key={b.id} className="border-b border-night/20 py-3">
                   <p className="font-serif text-[21px] font-medium">{b.member} with {b.alumnus}</p>
-                  <p className="text-[13px] text-earth-600">{formatCall(b.startsAt)}{!b.mailSent && ' · mail to the alumnus not sent'}</p>
+                  <p className="text-[13px] text-earth-600">{formatCall(b.startsAt)}{!b.mailSent && ' · mail to the alumnus not sent'}{b.cancelled && ' · Cancelled'}</p>
+                  {!b.cancelled && <CancelButton id={b.id} startsAt={b.startsAt} onDone={err => { setError(err); load() }} />}
                   <p className="mt-1 whitespace-pre-wrap text-[13px]">{b.context}</p>
                 </li>
               ))}

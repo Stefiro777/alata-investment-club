@@ -15,7 +15,7 @@ export async function GET() {
   const db = createServiceClient()
   const [profiles, bookings] = await Promise.all([
     db.from('alumni_chat_profiles').select('*').eq('visible', true),
-    db.from('alumni_chat_bookings').select('id, alumnus_id, starts_at, meeting_link').eq('member_id', me.id).order('starts_at', { ascending: false }),
+    db.from('alumni_chat_bookings').select('id, alumnus_id, starts_at, meeting_link, cancelled_at').eq('member_id', me.id).order('starts_at', { ascending: false }),
   ])
   if (profiles.error || bookings.error) {
     console.error('[alumni-chat]', profiles.error?.message ?? bookings.error?.message)
@@ -40,7 +40,7 @@ export async function GET() {
   return NextResponse.json({
     alumni,
     window: bookingWindow(),
-    bookedThisMonth: bookings.data.some(b => romeMonth(b.starts_at) === month),
-    bookings: bookings.data.map(b => ({ id: b.id, startsAt: b.starts_at, link: b.meeting_link, alumnus: byId.get(b.alumnus_id)?.full_name ?? 'Alumnus' })),
+    bookedThisMonth: bookings.data.some(b => !b.cancelled_at && romeMonth(b.starts_at) === month),
+    bookings: bookings.data.map(b => ({ id: b.id, startsAt: b.starts_at, link: b.meeting_link, cancelled: !!b.cancelled_at, alumnus: byId.get(b.alumnus_id)?.full_name ?? 'Alumnus' })),
   })
 }
