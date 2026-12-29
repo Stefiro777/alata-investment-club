@@ -3,10 +3,6 @@
     {
       "path": "/api/cron/membership-reminder",
       "schedule": "0 9 * * *"
-    },
-    {
-      "path": "/api/cron/weekly-events",
-      "schedule": "0 17 * * 0"
     }
   ]
 }
