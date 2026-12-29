@@ -20,7 +20,7 @@ export const orgInfo = {
   website: 'alatainvestmentclub.com',
   social: {
     linkedin: 'https://www.linkedin.com/company/alatainvestmentclub/',
-    instagram: 'https://www.instagram.com/alata_investmentclub',
+    instagram: 'https://www.instagram.com/alata.club',
   },
 } as const
 
