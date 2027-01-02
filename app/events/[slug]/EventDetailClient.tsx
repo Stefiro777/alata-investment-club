@@ -229,7 +229,7 @@ export default function EventDetailClient({
             <p className="mt-6 text-[15px] leading-[1.7] text-earth-700">
               {!isOpen
                 ? event.status === 'coming_soon' && !isPast
-                  ? 'Registrations open soon. Follow us on LinkedIn and Instagram not to miss them.'
+                  ? 'Registrations open soon in our club community.'
                   : 'This event has ended. Look out for the next ones.'
                 : membersLocked
                   ? audienceLocked ? audienceError(event) : 'This event is reserved for verified club members.'
